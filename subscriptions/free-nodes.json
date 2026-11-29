@@ -2,16 +2,16 @@
   "connection_tested": true,
   "test_method": "2 of 3 independent HTTPS providers; at least 2 AI probes; TLS verified",
   "tested_from": "GitHub Actions runner",
-  "candidates": 659,
-  "unreachable": 77,
+  "candidates": 328,
+  "unreachable": 154,
   "endpoint_rejected": 0,
-  "ai_rejected": 532,
+  "ai_rejected": 584,
   "ai_min_pass": 2,
   "filter_policy": "weighted-best30-country4-v3",
   "sort_by": "Current and recent throughput weighted by compatible-exit success rate and bounded stability bonus; jitter, latency, quality",
-  "ai_qualified": 496,
-  "quality_qualified": 397,
-  "quality_rejected": 21,
+  "ai_qualified": 45,
+  "quality_qualified": 5,
+  "quality_rejected": 1,
   "country_best_count": 30,
   "country_limit": 4,
   "country_count": 10,
@@ -1921,7 +1921,7 @@
   "node_limit": 30,
   "edition": "overseas",
   "subscription_name": "免费节点海外版",
-  "updated_at": "2026-11-28T23:56:23.947095+00:00",
+  "updated_at": "2026-11-29T02:49:26.907451+00:00",
   "nodes": 30,
   "protocols": {
     "Shadowsocks": 9,
@@ -1930,35 +1930,26 @@
     "VLESS": 2
   },
   "published_rows": 37,
-  "cycle": "a517947305da5e76c737",
+  "cycle": "a3bf53dde5a10d318890",
   "source_version": "332b7c8444e1824dc11df62d034e7fe5905965db",
   "source_error": null,
   "pool": {
-    "cooldown": 1880,
-    "active": 562,
-    "slow": 300,
-    "isolated": 196,
-    "restricted": 51
+    "cooldown": 1963,
+    "active": 614,
+    "slow": 285,
+    "restricted": 51,
+    "isolated": 75,
+    "pending": 1
   },
-  "merge": {
-    "reject_unsupported cipher": 66,
-    "reject_unsupported options": 3473,
-    "reject_insecure tls": 1434,
-    "restricted": 11,
-    "new": 50,
-    "duplicates": 3904,
-    "reject_unsupported transport": 80,
-    "reject_invalid_or_nonportable": 440,
-    "reject_unsupported fingerprint": 445
-  },
-  "checked": 659,
-  "reachable_checked": 582,
-  "active_candidates": 562,
+  "merge": {},
+  "checked": 328,
+  "reachable_checked": 174,
+  "active_candidates": 614,
   "selection_phase": "weighted",
   "measurement_profile": "steady-v1-3x8MiB-body-time",
   "measurement_environment": {
     "country": "US",
-    "direct_mbps": 1474.3,
+    "direct_mbps": 1486.09,
     "profile": "github-ubuntu-x64/US"
   },
   "thresholds": {
@@ -1973,5 +1964,5 @@
     "full_bonus_rounds": 3,
     "full_bonus_span_hours": 12
   },
-  "workflow_run": "https://github.com/Xitaoyou/xixiduo-loon-plugins/actions/runs/46198798629"
+  "workflow_run": "https://github.com/Xitaoyou/xixiduo-loon-plugins/actions/runs/46216590585"
 }
