@@ -2,16 +2,16 @@
   "connection_tested": true,
   "test_method": "2 of 3 independent HTTPS providers; at least 2 AI probes; TLS verified",
   "tested_from": "GitHub Actions runner",
-  "candidates": 1057,
-  "unreachable": 236,
+  "candidates": 241,
+  "unreachable": 215,
   "endpoint_rejected": 0,
-  "ai_rejected": 562,
+  "ai_rejected": 570,
   "ai_min_pass": 2,
   "filter_policy": "weighted-best30-country4-v3",
   "sort_by": "Current and recent throughput weighted by compatible-exit success rate and bounded stability bonus; jitter, latency, quality",
-  "ai_qualified": 541,
-  "quality_qualified": 392,
-  "quality_rejected": 26,
+  "ai_qualified": 6,
+  "quality_qualified": 2,
+  "quality_rejected": 0,
   "country_best_count": 30,
   "country_limit": 4,
   "country_count": 13,
@@ -1605,26 +1605,26 @@
       "stability_weight": 1.0
     },
     {
-      "id": "cbf38b78d9dac1f3c7d4a89001e44dd4fbd62071014f235fa7d04621f31c739a",
-      "name": "海外测｜🇸🇬 新加坡 14｜908ms · 35.80Mbps",
+      "id": "b2307e5440b3e2d82da299ed78b084a937f2eddbd61e67c682f47b83aeb31689",
+      "name": "海外测｜🇸🇬 新加坡 15｜831ms · 38.71Mbps",
       "country": "SG",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 1038
+          "latency_ms": 932
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 912
+          "latency_ms": 843
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 1630
+          "latency_ms": 1495
         }
       },
-      "latency_ms": 1038,
+      "latency_ms": 932,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1647,21 +1647,21 @@
         "pass_count": 3,
         "all_passed": false
       },
-      "download_mbps": 35.8,
-      "exit_ip": "47.84.226.221",
-      "basic_latency_ms": 908,
+      "download_mbps": 38.71,
+      "exit_ip": "134.185.81.5",
+      "basic_latency_ms": 831,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 36.887499999999996,
+      "conservative_mbps": 38.650000000000006,
       "observation_rounds": 2,
       "observation_span_hours": 0.0,
-      "selection_score": 36.34375,
+      "selection_score": 38.68000000000001,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        35.8,
-        35.46,
-        36.09
+        38.64,
+        38.71,
+        38.99
       ],
       "stability_weight": 1.0
     },
@@ -1929,7 +1929,7 @@
   "node_limit": 30,
   "edition": "overseas",
   "subscription_name": "免费节点海外版",
-  "updated_at": "2026-12-01T08:06:45.044514+00:00",
+  "updated_at": "2026-12-01T12:30:17.587364+00:00",
   "nodes": 30,
   "protocols": {
     "VMess": 6,
@@ -1938,36 +1938,25 @@
     "VLESS": 7
   },
   "published_rows": 38,
-  "cycle": "7b73723c37a32fc84792",
+  "cycle": "fdeb26c749a534d90227",
   "source_version": "cbcba700260596064aec9a7aa8b0c5a4e5763883",
   "source_error": null,
   "pool": {
-    "cooldown": 1970,
-    "active": 592,
-    "slow": 282,
+    "cooldown": 2080,
+    "active": 600,
+    "slow": 288,
     "restricted": 51,
-    "isolated": 236
+    "isolated": 112
   },
-  "merge": {
-    "new": 48,
-    "reject_unsupported cipher": 106,
-    "reject_unsupported transport": 114,
-    "reject_unsupported options": 3635,
-    "reject_insecure tls": 1021,
-    "restricted": 11,
-    "restricted_unparsed": 10,
-    "duplicates": 4007,
-    "reject_unsupported fingerprint": 540,
-    "reject_invalid_or_nonportable": 135
-  },
-  "checked": 1057,
-  "reachable_checked": 821,
-  "active_candidates": 592,
+  "merge": {},
+  "checked": 241,
+  "reachable_checked": 26,
+  "active_candidates": 600,
   "selection_phase": "weighted",
   "measurement_profile": "steady-v1-3x8MiB-body-time",
   "measurement_environment": {
     "country": "US",
-    "direct_mbps": 2945.44,
+    "direct_mbps": 1451.72,
     "profile": "github-ubuntu-x64/US"
   },
   "thresholds": {
@@ -1982,5 +1971,5 @@
     "full_bonus_rounds": 3,
     "full_bonus_span_hours": 12
   },
-  "workflow_run": "https://github.com/Xitaoyou/xixiduo-loon-plugins/actions/runs/46595554385"
+  "workflow_run": "https://github.com/Xitaoyou/xixiduo-loon-plugins/actions/runs/46645501136"
 }
