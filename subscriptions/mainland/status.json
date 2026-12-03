@@ -2,51 +2,40 @@
   "connection_tested": true,
   "test_method": "Verified proxy HTTPS; latency <=1500ms, common-country fallback <=2500ms; AI, media and download measured independently",
   "tested_from": "广州云测 · 100Mbps 服务器",
-  "candidates": 146,
-  "unreachable": 132,
+  "candidates": 144,
+  "unreachable": 124,
   "endpoint_rejected": 0,
   "ai_rejected": 0,
   "ai_min_pass": 0,
   "filter_policy": "mainland-stability-country-retained-v5",
   "sort_by": "country coverage, recent stability-adjusted latency, quality, throughput",
-  "ai_qualified": 13,
-  "quality_qualified": 13,
+  "ai_qualified": 18,
+  "quality_qualified": 18,
   "quality_rejected": 0,
-  "country_best_count": 13,
+  "country_best_count": 18,
   "country_limit": null,
-  "country_count": 3,
+  "country_count": 6,
   "recommendations": {
-    "ai": [],
-    "gpt": [
+    "ai": [
       {
-        "label": "GPT 解锁|",
-        "node": "🇮🇹 意大利 04｜852ms",
-        "id": "92bba3bb2c4379fb8960595bf7f8d2e8b1b680f2fac24a2eb67b047c952fef22"
+        "label": "AI解锁丨",
+        "node": "🇳🇱 荷兰 04｜913ms",
+        "id": "3cfcbaba747331e99b8084e55c35eec7d4051a11ef36ac0d5176cd7d4068df17"
       }
     ],
+    "gpt": [],
     "gemini": [],
     "media": [],
-    "download": [
-      {
-        "label": "下载推荐",
-        "node": "🇪🇪 EE 01｜989ms · 11.61Mbps",
-        "id": "ad3e9a80042c7112eaabb7782486cf9b87c280e3cd40f2a5efdb07dadd1346fe"
-      },
-      {
-        "label": "备选下载",
-        "node": "🇮🇹 意大利 01｜872ms · 10.90Mbps",
-        "id": "77721698a3311a6c2f588caa94def77bca9c700eccec32113428588fda82a7fb"
-      }
-    ],
+    "download": [],
     "daily": [
       {
         "label": "日常推荐",
-        "node": "🇮🇹 意大利 03｜841ms",
-        "id": "5d6df59215e7c8bfcd0e2b4515e0ef3cef136d9ffa30bde19e660b0e3354197c"
+        "node": "🇸🇬 新加坡 02｜753ms",
+        "id": "4275a0b878c6bc5cccff2c347437f72ec26822237c8a17371a3e76c76eff188c"
       }
     ]
   },
-  "recommendation_rows": 4,
+  "recommendation_rows": 2,
   "media_required": [
     "Netflix",
     "Disney+",
@@ -55,38 +44,99 @@
   ],
   "media_all_passed": 0,
   "media_service_passes": {
-    "Netflix": 10,
+    "Netflix": 0,
     "Disney+": 1,
     "YouTube Premium": 1,
-    "Prime Video": 7
+    "Prime Video": 17
   },
   "quality_labels": {
-    "低风险非机房": 10,
-    "风险": 1,
-    "机房": 2
+    "机房": 7,
+    "低风险非机房": 11
   },
   "node_results": [
     {
-      "id": "ad3e9a80042c7112eaabb7782486cf9b87c280e3cd40f2a5efdb07dadd1346fe",
-      "name": "🇪🇪 EE 01｜989ms · 11.61Mbps",
-      "country": "EE",
+      "id": "3596e6a0dcffdb9003f0adf95c279fdba801c4e96a09d8a327a852fbbb11c578",
+      "name": "🇩🇪 德国 04｜1274ms",
+      "country": "DE",
       "passed": true,
       "pass_count": 2,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 1127
+          "latency_ms": 1324
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 2193
+          "latency_ms": 1104
         },
         "Gemini": {
           "passed": false,
           "latency_ms": null
         }
       },
-      "latency_ms": 1660,
+      "latency_ms": 1214,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": true,
+          "YouTube Premium": false,
+          "Prime Video": false
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "79.182.59.184",
+      "basic_latency_ms": 1274,
+      "stable": false,
+      "conservative_mbps": null,
+      "observation_rounds": 1,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        3.64,
+        3.43,
+        4.58
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 0,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.0,
+      "stability_rank_ms": 1274.0
+    },
+    {
+      "id": "ad3e9a80042c7112eaabb7782486cf9b87c280e3cd40f2a5efdb07dadd1346fe",
+      "name": "🇪🇪 EE 01｜990ms",
+      "country": "EE",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 1375
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 1009
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 1192,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -109,39 +159,39 @@
         "pass_count": 1,
         "all_passed": false
       },
-      "download_mbps": 11.61,
+      "download_mbps": null,
       "exit_ip": "217.60.100.210",
-      "basic_latency_ms": 989,
+      "basic_latency_ms": 990,
       "stable": false,
       "conservative_mbps": 11.61,
-      "observation_rounds": 1,
+      "observation_rounds": 2,
       "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
       "download_samples_mbps": [
-        11.61,
-        11.83,
-        11.07
+        8.96,
+        10.25,
+        10.41
       ],
-      "download_status": "measured",
+      "download_status": "baseline_unverified",
       "selection_tier": "latency",
-      "recent_selected_days": 0,
+      "recent_selected_days": 1,
       "recent_success_rate": 1.0,
-      "stability_bonus": 0.0,
-      "stability_rank_ms": 989.0
+      "stability_bonus": 0.05,
+      "stability_rank_ms": 940.5
     },
     {
       "id": "92bba3bb2c4379fb8960595bf7f8d2e8b1b680f2fac24a2eb67b047c952fef22",
-      "name": "🇮🇹 意大利 04｜852ms",
+      "name": "🇮🇹 意大利 04｜815ms",
       "country": "IT",
       "passed": true,
       "pass_count": 2,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 901
+          "latency_ms": 894
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 814
+          "latency_ms": 822
         },
         "Gemini": {
           "passed": false,
@@ -163,291 +213,43 @@
       },
       "media": {
         "services": {
-          "Netflix": true,
+          "Netflix": false,
           "Disney+": false,
           "YouTube Premium": false,
-          "Prime Video": false
+          "Prime Video": true
         },
         "pass_count": 1,
         "all_passed": false
       },
       "download_mbps": null,
       "exit_ip": "80.174.118.69",
-      "basic_latency_ms": 852,
+      "basic_latency_ms": 815,
       "stable": true,
       "conservative_mbps": null,
       "observation_rounds": 6,
       "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
       "download_samples_mbps": [
-        11.0,
-        9.86,
-        10.03
+        9.02,
+        10.43,
+        3.02
       ],
-      "download_status": "pending_retry",
+      "download_status": "baseline_unverified",
       "selection_tier": "latency",
       "recent_selected_days": 5,
       "recent_success_rate": 1.0,
       "stability_bonus": 0.25,
-      "stability_rank_ms": 639.0
+      "stability_rank_ms": 611.25
     },
     {
       "id": "afd62d6cfcef33d1ada6bdd4d6e1f71724c4b7eeb323de84fdc187e8a786109e",
-      "name": "🇮🇹 意大利 09｜881ms",
+      "name": "🇮🇹 意大利 09｜823ms",
       "country": "IT",
       "passed": true,
       "pass_count": 2,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 969
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 869
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 919,
-      "quality": {
-        "grade": 3,
-        "risk_score": 0,
-        "label": "低风险非机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": false
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": false
-        },
-        "pass_count": 1,
-        "all_passed": false
-      },
-      "download_mbps": null,
-      "exit_ip": "80.174.118.15",
-      "basic_latency_ms": 881,
-      "stable": true,
-      "conservative_mbps": null,
-      "observation_rounds": 6,
-      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
-      "download_samples_mbps": [
-        9.88,
-        9.68,
-        11.09
-      ],
-      "download_status": "pending_retry",
-      "selection_tier": "latency",
-      "recent_selected_days": 5,
-      "recent_success_rate": 1.0,
-      "stability_bonus": 0.25,
-      "stability_rank_ms": 660.75
-    },
-    {
-      "id": "fd003e79bcc6262d909c0bd0c279f3ca5ad2807aca1f3bf76ae3ee4288624c1e",
-      "name": "🇮🇹 意大利 06｜897ms",
-      "country": "IT",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 932
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 852
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 892,
-      "quality": {
-        "grade": 3,
-        "risk_score": 0,
-        "label": "低风险非机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": false
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": false
-        },
-        "pass_count": 1,
-        "all_passed": false
-      },
-      "download_mbps": null,
-      "exit_ip": "80.174.118.87",
-      "basic_latency_ms": 897,
-      "stable": true,
-      "conservative_mbps": null,
-      "observation_rounds": 6,
-      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
-      "download_samples_mbps": [
-        9.93,
-        9.53,
-        10.41
-      ],
-      "download_status": "pending_retry",
-      "selection_tier": "latency",
-      "recent_selected_days": 5,
-      "recent_success_rate": 1.0,
-      "stability_bonus": 0.25,
-      "stability_rank_ms": 672.75
-    },
-    {
-      "id": "82df30249524e2a81ca957edb1aa760e254282b0e2b9c990d6b048e1e81432db",
-      "name": "🇮🇹 意大利 07｜902ms",
-      "country": "IT",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 901
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 851
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 876,
-      "quality": {
-        "grade": 3,
-        "risk_score": 0,
-        "label": "低风险非机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": false
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": true
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": null,
-      "exit_ip": "80.174.118.24",
-      "basic_latency_ms": 902,
-      "stable": true,
-      "conservative_mbps": null,
-      "observation_rounds": 6,
-      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
-      "download_samples_mbps": [
-        9.61,
-        9.02,
-        9.71
-      ],
-      "download_status": "pending_retry",
-      "selection_tier": "latency",
-      "recent_selected_days": 5,
-      "recent_success_rate": 1.0,
-      "stability_bonus": 0.25,
-      "stability_rank_ms": 676.5
-    },
-    {
-      "id": "452cede3c31ca26aead6408ee001dbf45c2e990c88c2d67dbac678128b627742",
-      "name": "🇮🇹 意大利 08｜859ms",
-      "country": "IT",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 910
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 855
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 882,
-      "quality": {
-        "grade": 3,
-        "risk_score": 0,
-        "label": "低风险非机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": false
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": true
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": null,
-      "exit_ip": "80.174.118.96",
-      "basic_latency_ms": 859,
-      "stable": true,
-      "conservative_mbps": null,
-      "observation_rounds": 6,
-      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
-      "download_samples_mbps": [
-        10.42,
-        10.22,
-        10.89
-      ],
-      "download_status": "pending_retry",
-      "selection_tier": "latency",
-      "recent_selected_days": 4,
-      "recent_success_rate": 1.0,
-      "stability_bonus": 0.2,
-      "stability_rank_ms": 687.2
-    },
-    {
-      "id": "f4311e6c7542a9b33688d1f69952a55503a5dc13228561f3e69331d3c66d8e28",
-      "name": "🇮🇹 意大利 02｜867ms",
-      "country": "IT",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 965
+          "latency_ms": 908
         },
         "Claude": {
           "passed": true,
@@ -458,7 +260,131 @@
           "latency_ms": null
         }
       },
-      "latency_ms": 886,
+      "latency_ms": 858,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "80.174.118.15",
+      "basic_latency_ms": 823,
+      "stable": true,
+      "conservative_mbps": null,
+      "observation_rounds": 6,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        9.24,
+        9.58,
+        7.48
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 5,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.25,
+      "stability_rank_ms": 617.25
+    },
+    {
+      "id": "82df30249524e2a81ca957edb1aa760e254282b0e2b9c990d6b048e1e81432db",
+      "name": "🇮🇹 意大利 07｜835ms",
+      "country": "IT",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 883
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 843
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 863,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "80.174.118.24",
+      "basic_latency_ms": 835,
+      "stable": true,
+      "conservative_mbps": null,
+      "observation_rounds": 6,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        9.61,
+        10.1,
+        9.78
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 5,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.25,
+      "stability_rank_ms": 626.25
+    },
+    {
+      "id": "f4311e6c7542a9b33688d1f69952a55503a5dc13228561f3e69331d3c66d8e28",
+      "name": "🇮🇹 意大利 02｜845ms",
+      "country": "IT",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 946
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 860
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 903,
       "quality": {
         "grade": 3,
         "risk_score": 0,
@@ -483,354 +409,44 @@
       },
       "download_mbps": null,
       "exit_ip": "80.174.118.33",
-      "basic_latency_ms": 867,
+      "basic_latency_ms": 845,
       "stable": true,
       "conservative_mbps": null,
       "observation_rounds": 6,
       "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
       "download_samples_mbps": [
-        10.54,
-        10.52,
-        9.12
+        8.59,
+        8.85,
+        8.76
       ],
-      "download_status": "pending_retry",
+      "download_status": "baseline_unverified",
       "selection_tier": "latency",
-      "recent_selected_days": 4,
+      "recent_selected_days": 5,
       "recent_success_rate": 1.0,
-      "stability_bonus": 0.2,
-      "stability_rank_ms": 693.6
+      "stability_bonus": 0.25,
+      "stability_rank_ms": 633.75
     },
     {
-      "id": "1c32524b8ec366bd555d4d602838327327967023c431c205e1407c3adde8c234",
-      "name": "🇮🇹 意大利 05｜873ms",
+      "id": "fd003e79bcc6262d909c0bd0c279f3ca5ad2807aca1f3bf76ae3ee4288624c1e",
+      "name": "🇮🇹 意大利 06｜854ms",
       "country": "IT",
       "passed": true,
       "pass_count": 2,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 955
+          "latency_ms": 887
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 840
+          "latency_ms": 797
         },
         "Gemini": {
           "passed": false,
           "latency_ms": null
         }
       },
-      "latency_ms": 898,
-      "quality": {
-        "grade": 3,
-        "risk_score": 0,
-        "label": "低风险非机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": false
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": true
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": null,
-      "exit_ip": "80.174.118.51",
-      "basic_latency_ms": 873,
-      "stable": true,
-      "conservative_mbps": null,
-      "observation_rounds": 6,
-      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
-      "download_samples_mbps": [
-        5.82,
-        9.77,
-        11.05
-      ],
-      "download_status": "pending_retry",
-      "selection_tier": "latency",
-      "recent_selected_days": 4,
-      "recent_success_rate": 1.0,
-      "stability_bonus": 0.2,
-      "stability_rank_ms": 698.4
-    },
-    {
-      "id": "5d6df59215e7c8bfcd0e2b4515e0ef3cef136d9ffa30bde19e660b0e3354197c",
-      "name": "🇮🇹 意大利 03｜841ms",
-      "country": "IT",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 930
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 816
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 873,
-      "quality": {
-        "grade": 3,
-        "risk_score": 0,
-        "label": "低风险非机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": false
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": false
-        },
-        "pass_count": 1,
-        "all_passed": false
-      },
-      "download_mbps": null,
-      "exit_ip": "80.174.118.42",
-      "basic_latency_ms": 841,
-      "stable": true,
-      "conservative_mbps": null,
-      "observation_rounds": 6,
-      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
-      "download_samples_mbps": [
-        11.23,
-        9.95,
-        10.87
-      ],
-      "download_status": "pending_retry",
-      "selection_tier": "latency",
-      "recent_selected_days": 3,
-      "recent_success_rate": 1.0,
-      "stability_bonus": 0.15,
-      "stability_rank_ms": 714.85
-    },
-    {
-      "id": "e869656922f3dd6f72ba43f2ca14beb68330375c147717b38d0c9e41722e4a36",
-      "name": "🇮🇹 意大利 10｜857ms",
-      "country": "IT",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 930
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 818
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 874,
-      "quality": {
-        "grade": 3,
-        "risk_score": 0,
-        "label": "低风险非机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": false
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": true
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": null,
-      "exit_ip": "80.174.118.60",
-      "basic_latency_ms": 857,
-      "stable": true,
-      "conservative_mbps": null,
-      "observation_rounds": 6,
-      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
-      "download_samples_mbps": [
-        9.57,
-        11.17,
-        10.67
-      ],
-      "download_status": "pending_retry",
-      "selection_tier": "latency",
-      "recent_selected_days": 3,
-      "recent_success_rate": 1.0,
-      "stability_bonus": 0.15,
-      "stability_rank_ms": 728.45
-    },
-    {
-      "id": "77721698a3311a6c2f588caa94def77bca9c700eccec32113428588fda82a7fb",
-      "name": "🇮🇹 意大利 01｜872ms · 10.90Mbps",
-      "country": "IT",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 958
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 800
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 879,
-      "quality": {
-        "grade": 0,
-        "risk_score": 30,
-        "label": "风险",
-        "source": "ipquery.io",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": true,
-          "is_datacenter": false
-        }
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": true,
-          "Prime Video": false
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": 10.9,
-      "exit_ip": "80.174.118.78",
-      "basic_latency_ms": 872,
-      "stable": true,
-      "conservative_mbps": 10.9,
-      "observation_rounds": 6,
-      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
-      "download_samples_mbps": [
-        11.14,
-        10.9,
-        10.54
-      ],
-      "download_status": "measured",
-      "selection_tier": "latency",
-      "recent_selected_days": 4,
-      "recent_success_rate": 0.9048,
-      "stability_bonus": 0.181,
-      "stability_rank_ms": 755.73
-    },
-    {
-      "id": "f3ff2d4b3f7bb1aea6294d64a25848f0f0a0a28e67803327d7bc3dd045db1444",
-      "name": "🇮🇹 意大利 11｜1231ms · 9.42Mbps",
-      "country": "IT",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 1318
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 1231
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 1274,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": true
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": 9.42,
-      "exit_ip": "202.165.67.45",
-      "basic_latency_ms": 1231,
-      "stable": false,
-      "conservative_mbps": 9.42,
-      "observation_rounds": 1,
-      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
-      "download_samples_mbps": [
-        9.22,
-        9.42,
-        9.47
-      ],
-      "download_status": "measured",
-      "selection_tier": "latency",
-      "recent_selected_days": 0,
-      "recent_success_rate": 1.0,
-      "stability_bonus": 0.0,
-      "stability_rank_ms": 1231.0
-    },
-    {
-      "id": "b8b8b8d2dde3f42065d18879d106fad74097b4e78263293f9a256fd50e1904c6",
-      "name": "🇺🇸 美国 03｜1928ms · 9.52Mbps",
-      "country": "US",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 2096
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 1975
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 2036,
+      "latency_ms": 842,
       "quality": {
         "grade": 3,
         "risk_score": 0,
@@ -846,57 +462,738 @@
       "media": {
         "services": {
           "Netflix": false,
-          "Disney+": true,
+          "Disney+": false,
           "YouTube Premium": false,
-          "Prime Video": false
+          "Prime Video": true
         },
         "pass_count": 1,
         "all_passed": false
       },
-      "download_mbps": 9.52,
-      "exit_ip": "23.191.200.205",
-      "basic_latency_ms": 1928,
-      "stable": false,
-      "conservative_mbps": 9.52,
-      "observation_rounds": 1,
+      "download_mbps": null,
+      "exit_ip": "80.174.118.87",
+      "basic_latency_ms": 854,
+      "stable": true,
+      "conservative_mbps": null,
+      "observation_rounds": 6,
       "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
       "download_samples_mbps": [
-        9.52,
-        9.19,
-        9.59
+        8.8,
+        8.92,
+        9.77
       ],
-      "download_status": "measured",
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 5,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.25,
+      "stability_rank_ms": 640.5
+    },
+    {
+      "id": "e869656922f3dd6f72ba43f2ca14beb68330375c147717b38d0c9e41722e4a36",
+      "name": "🇮🇹 意大利 10｜810ms",
+      "country": "IT",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 957
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 794
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 876,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "80.174.118.60",
+      "basic_latency_ms": 810,
+      "stable": true,
+      "conservative_mbps": null,
+      "observation_rounds": 6,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        9.84,
+        9.6,
+        8.34
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 4,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.2,
+      "stability_rank_ms": 648.0
+    },
+    {
+      "id": "1c32524b8ec366bd555d4d602838327327967023c431c205e1407c3adde8c234",
+      "name": "🇮🇹 意大利 05｜871ms",
+      "country": "IT",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 949
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 878
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 914,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "80.174.118.51",
+      "basic_latency_ms": 871,
+      "stable": true,
+      "conservative_mbps": null,
+      "observation_rounds": 6,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        11.46,
+        9.24,
+        8.21
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 5,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.25,
+      "stability_rank_ms": 653.25
+    },
+    {
+      "id": "452cede3c31ca26aead6408ee001dbf45c2e990c88c2d67dbac678128b627742",
+      "name": "🇮🇹 意大利 08｜876ms",
+      "country": "IT",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 907
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 879
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 893,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "80.174.118.96",
+      "basic_latency_ms": 876,
+      "stable": true,
+      "conservative_mbps": null,
+      "observation_rounds": 6,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        10.61,
+        9.08,
+        9.17
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 5,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.25,
+      "stability_rank_ms": 657.0
+    },
+    {
+      "id": "77721698a3311a6c2f588caa94def77bca9c700eccec32113428588fda82a7fb",
+      "name": "🇮🇹 意大利 01｜821ms",
+      "country": "IT",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 935
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 806
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 870,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": true,
+          "Prime Video": true
+        },
+        "pass_count": 2,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "80.174.118.78",
+      "basic_latency_ms": 821,
+      "stable": true,
+      "conservative_mbps": 10.9,
+      "observation_rounds": 6,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        9.1,
+        7.24,
+        8.06
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 4,
+      "recent_success_rate": 0.9524,
+      "stability_bonus": 0.1905,
+      "stability_rank_ms": 684.17
+    },
+    {
+      "id": "5d6df59215e7c8bfcd0e2b4515e0ef3cef136d9ffa30bde19e660b0e3354197c",
+      "name": "🇮🇹 意大利 03｜867ms",
+      "country": "IT",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 903
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 851
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 877,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "80.174.118.42",
+      "basic_latency_ms": 867,
+      "stable": true,
+      "conservative_mbps": null,
+      "observation_rounds": 6,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        9.6,
+        11.66,
+        9.36
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 4,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.2,
+      "stability_rank_ms": 693.6
+    },
+    {
+      "id": "f3ff2d4b3f7bb1aea6294d64a25848f0f0a0a28e67803327d7bc3dd045db1444",
+      "name": "🇮🇹 意大利 11｜1090ms",
+      "country": "IT",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 1142
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 1105
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 1124,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "202.165.67.45",
+      "basic_latency_ms": 1090,
+      "stable": false,
+      "conservative_mbps": 9.42,
+      "observation_rounds": 2,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        9.18,
+        10.34,
+        10.53
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 1,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.05,
+      "stability_rank_ms": 1035.5
+    },
+    {
+      "id": "28f5aef23b98388aacaaf294fca9ba291e4d3ecdc7f804cb8f49442a98b6aa6c",
+      "name": "🇯🇵 日本 03｜1802ms",
+      "country": "JP",
+      "passed": false,
+      "pass_count": 0,
+      "services": {
+        "ChatGPT": {
+          "passed": false,
+          "latency_ms": null
+        },
+        "Claude": {
+          "passed": false,
+          "latency_ms": null
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": null,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "158.101.158.101",
+      "basic_latency_ms": 1802,
+      "stable": false,
+      "conservative_mbps": null,
+      "observation_rounds": 1,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_status": "baseline_unverified",
       "selection_tier": "country_fallback",
       "recent_selected_days": 0,
       "recent_success_rate": 1.0,
       "stability_bonus": 0.0,
-      "stability_rank_ms": 1928.0
+      "stability_rank_ms": 1802.0
+    },
+    {
+      "id": "eb7d19e518a4c4d232fe3ec6a7fc8546f541459dfb905fced6ff38d2f3387779",
+      "name": "🇳🇱 荷兰 02｜756ms",
+      "country": "NL",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 812
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 779
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 796,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "9.247.54.204",
+      "basic_latency_ms": 756,
+      "stable": false,
+      "conservative_mbps": null,
+      "observation_rounds": 1,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        14.5,
+        12.05,
+        15.06
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 0,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.0,
+      "stability_rank_ms": 756.0
+    },
+    {
+      "id": "516e00de8c954eb76278559d72a3cab46d4cdcf39c33ec9b7b2a77e486e6cb5f",
+      "name": "🇳🇱 荷兰 03｜820ms",
+      "country": "NL",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 885
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 1193
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 1039,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "89.124.95.95",
+      "basic_latency_ms": 820,
+      "stable": false,
+      "conservative_mbps": null,
+      "observation_rounds": 1,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        12.82,
+        13.02,
+        13.26
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 0,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.0,
+      "stability_rank_ms": 820.0
+    },
+    {
+      "id": "3cfcbaba747331e99b8084e55c35eec7d4051a11ef36ac0d5176cd7d4068df17",
+      "name": "🇳🇱 荷兰 04｜913ms",
+      "country": "NL",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 1019
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 941
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 2990
+        }
+      },
+      "latency_ms": 1019,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "144.124.226.52",
+      "basic_latency_ms": 913,
+      "stable": false,
+      "conservative_mbps": null,
+      "observation_rounds": 1,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        11.2,
+        9.39,
+        10.92
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 0,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.0,
+      "stability_rank_ms": 913.0
+    },
+    {
+      "id": "4275a0b878c6bc5cccff2c347437f72ec26822237c8a17371a3e76c76eff188c",
+      "name": "🇸🇬 新加坡 02｜753ms",
+      "country": "SG",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 916
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 806
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 861,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": null,
+      "exit_ip": "2400:8901::2000:e8ff:fe2e:bc93",
+      "basic_latency_ms": 753,
+      "stable": false,
+      "conservative_mbps": null,
+      "observation_rounds": 1,
+      "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
+      "download_samples_mbps": [
+        13.91,
+        14.52,
+        13.22
+      ],
+      "download_status": "baseline_unverified",
+      "selection_tier": "latency",
+      "recent_selected_days": 0,
+      "recent_success_rate": 1.0,
+      "stability_bonus": 0.0,
+      "stability_rank_ms": 753.0
     }
   ],
   "countries": {
+    "DE": 1,
     "EE": 1,
     "IT": 11,
-    "US": 1
+    "JP": 1,
+    "NL": 3,
+    "SG": 1
   },
   "test_seconds": 0,
   "node_limit": 30,
-  "updated_at": "2026-12-01T18:59:53.230424+00:00",
-  "cycle": "cba285c6730ec27dec345e22",
-  "nodes": 13,
-  "published_rows": 18,
-  "source_version": "dd1a0541c18c5074325457837cb88f425a60b3934ea4bde5c429b82706ce6a29",
+  "updated_at": "2026-12-03T00:16:25.946646+00:00",
+  "cycle": "463344ad25c11accb05bdaeb",
+  "nodes": 18,
+  "published_rows": 21,
+  "source_version": "c200b010648fbb425e4944abb292c8d0401616a50cdd4a827e4596967d4dde4f",
   "source_file": "ecfg6 + ecfg6_en (daily rotation) + Pawdroid/sub",
   "source_counts": {
-    "unsupported_or_restricted": 44,
-    "ecfg6_unique": 16,
+    "unsupported_or_restricted": 43,
+    "duplicates": 2,
+    "ecfg6_unique": 14,
     "pawdroid_added": 1,
-    "pawdroid_duplicates": 3,
-    "pawdroid_rejected": 6,
-    "published_retested": 11,
-    "ecfg6_en_extra_available": 623,
+    "pawdroid_duplicates": 6,
+    "pawdroid_rejected": 5,
+    "published_retested": 13,
+    "ecfg6_en_extra_available": 670,
     "ecfg6_en_extra_tested": 128
   },
-  "checked": 146,
+  "checked": 144,
   "measurement_profile": "guangzhou-100m-v2-baseline-3x4MiB-total-time",
   "selection_tier": "latency",
   "thresholds": {
@@ -915,65 +1212,67 @@
     "IT"
   ],
   "country_fallback_nodes": 1,
-  "latency_qualified": 13,
+  "latency_qualified": 19,
   "latency_rejected": 1,
   "server_baseline": {
     "before": {
-      "median_mbps": 80.05,
+      "median_mbps": 82.45,
       "providers": {
         "aliyun": {
           "samples_mbps": [
-            177.12,
-            130.82,
-            126.19
+            135.63,
+            176.5,
+            140.32
           ],
-          "median_mbps": 130.82
+          "median_mbps": 140.32
         },
         "huawei": {
           "samples_mbps": [
-            29.27,
-            32.0,
-            28.19
+            29.15,
+            24.58,
+            21.45
           ],
-          "median_mbps": 29.27
+          "median_mbps": 24.58
         }
       },
       "sample_bytes": 2097152,
       "method": "direct-domestic-range-3x2MiB-total-time"
     },
     "after": {
-      "median_mbps": 98.03,
+      "median_mbps": 20.14,
       "providers": {
         "aliyun": {
           "samples_mbps": [
-            165.06,
-            190.3,
-            169.32
+            13.25,
+            13.38,
+            13.31
           ],
-          "median_mbps": 169.32
+          "median_mbps": 13.31
         },
         "huawei": {
           "samples_mbps": [
-            30.89,
-            25.52,
-            26.74
+            26.98,
+            29.39,
+            25.55
           ],
-          "median_mbps": 26.74
+          "median_mbps": 26.98
         }
       },
       "sample_bytes": 2097152,
       "method": "direct-domestic-range-3x2MiB-total-time"
     }
   },
-  "warnings": [],
-  "pending_download": 9,
+  "warnings": [
+    "download_baseline_unverified"
+  ],
+  "pending_download": 18,
   "last_attempt": {
-    "at": "2026-12-01T19:00:13.914210+00:00",
+    "at": "2026-12-03T00:16:48.528157+00:00",
     "ok": true
   },
   "traffic": {
-    "rx_upper_bound": 271484718,
-    "tx_upper_bound": 11419284
+    "rx_upper_bound": 335359361,
+    "tx_upper_bound": 14274444
   },
   "selection_phase": "observation"
 }
