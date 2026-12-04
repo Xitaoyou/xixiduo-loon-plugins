@@ -1,8 +1,8 @@
 #!name = 淘宝净化增强版
-#!desc = 屏蔽开屏广告、双十一惊喜券、11.11促销卡片；隐藏飞猪入口，清理首页弹窗、悬浮广告和部分信息流广告
+#!desc = 屏蔽开屏广告和首页营销弹窗（含大促惊喜券）；清理我的淘宝推广卡、悬浮广告和部分信息流广告
 #!author = 可莉 / RuCu6 / 西西多增强
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Taobao.png
-#!date = 2026-11-10
+#!date = 2026-12-04
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(978)
 #!tag = 淘宝,去广告,实验
@@ -13,7 +13,7 @@
 
 [Argument]
 popup_clean = switch,true,tag=清理首页/我的页面弹层,desc=去除首页和我的淘宝页面的营销弹窗、浮窗
-coupon_block = switch,true,tag=屏蔽双11惊喜券,desc=针对抓包中发现的双11券活动页面返回空白页面
+coupon_block = switch,true,tag=屏蔽惊喜券活动页,desc=为已知活动页和带明确惊喜券标识的同路径页面返回空白页
 feed_filter = switch,true,tag=过滤信息流广告,desc=过滤推荐流中带明确广告标记的内容
 trip_banner_clean = switch,true,tag=隐藏飞猪旅行节,desc=过滤飞猪旅行节活动卡片
 
@@ -35,13 +35,12 @@ request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.o2o\.ad\.gateway
 request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.fliggy\.crm\.screen\.(?:allresource|predict)(?:\/|\?|$)/i then reject_dict(200)
 request if ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.(?:volvo\.secondfloor\.getconfig|wireless\.home\.newface\.awesome\.get)(?:\/|\?|$)/i then reject_dict(200)
 
-# 抓包中真实出现的“11.11 惊喜券”活动页。mock 比跳转错误页更温和，但可能残留空白弹窗容器。
-response if ${coupon_block} == true && ${url} ~= /^https:\/\/outfliggys\.m\.taobao\.com\/xj\/page\/pcraft\/pcraft\/common\/shuang11qqlxjh_copy(?:\?|\/|$)/i then response.body.mock("html", `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:transparent"></body></html>`, 200)
+# 活动页兜底，仅匹配已知旧地址及同目录下带明确惊喜券标识的页面。
+response if ${coupon_block} == true && ${url} ~= /^https:\/\/outfliggys\.m\.taobao\.com\/xj\/page\/pcraft\/pcraft\/common\/(?:shuang11qqlxjh_copy|[^\/?#]*(?:jingxi[_-]?(?:(?:manjian|youhui)[_-]?)?quan|surprise[_-]?coupon)[^\/?#]*)(?:[\/?#]|$)/i then response.body.mock("html", `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:transparent"></body></html>`, 200)
 
-# 2026-11-10 实测 /popcdn/2/config.json：清掉首页弹窗/浮层场景与底栏视频弹层。
-# 不删除其他页面的 scene，不影响商品详情/购物车/订单正常弹层。
-# 只修改 .sc，保持 .ac 原始结构，防止未引用活动数据的关联字段发生变化。
-response if ${popup_clean} == true && ${url} ~= /^https:\/\/poplayer\.template\.alibaba\.com\/(?:popcdn\/\d+\/config\.json|[^\/]+\.json)(?:\?|$)/i then response.json.jq("if (.sc | type) == \"object\" then .sc |= with_entries(select((.key | test(\"^poplayer://Page_(?:Home|MyTaobao)@(?:popup|float|tb_top_float_banner)|^TBLTabBarViewController$\";\"i\")) | not)) else . end")
+# 在展示前移除首页/我的淘宝的弹窗、浮层和惊喜券场景，按展示场景匹配，不依赖活动日期。
+# 只修改场景索引 .sc，保留 .ac 和其他页面的配置。
+response if ${popup_clean} == true && ${url} ~= /^https:\/\/poplayer\.template\.alibaba\.com\/(?:popcdn\/(?:[^\/?#]+\/)*config\.json|[^\/?#]+\.json)(?:\?|$)/i then response.json.jq("def surprise_coupon: test(\"惊喜(?:满减|优惠)?券|jingxi[_-]?(?:(?:manjian|youhui)[_-]?)?quan|surprise[_-]?coupon\"; \"i\"); def home_layer: (.key | test(\"^poplayer://Page_(?:Home|MyTaobao)@\"; \"i\")) and ((.key | test(\"@(?:popup|float|tb_top_float_banner)|@[^@]*(?:pop[_-]?up|pop[_-]?window|float[_-]?(?:banner|window|layer))\"; \"i\")) or (.key | surprise_coupon) or any(.value | .. | strings; surprise_coupon)); if type == \"object\" and (.sc | type) == \"object\" then .sc |= with_entries(select(((.key | test(\"^TBLTabBarViewController$\"; \"i\")) or home_layer) | not)) else . end")
 
 # 推荐/信息流只对明确标记为广告的项目做结构化移除，绝不删除一般商品推荐。
 # 注意：本次抓包未包含完整首页 JSON；该规则属于预置的保守试验过滤器。
