@@ -1,8 +1,7 @@
 name: Update free nodes
 on:
   schedule:
-    - cron: '23 * * * *'
-    - cron: '8,38,53 * * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
     inputs:
       export_only:
@@ -39,7 +38,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
-          RETRY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule != '23 * * * *' }}
+          RETRY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule != '23 */6 * * *' }}
         run: |
           if [ "$RETRY_ONLY" = "true" ]; then
             python scripts/free-nodes/pool.py prepare --retry-only
@@ -62,7 +61,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 4
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
