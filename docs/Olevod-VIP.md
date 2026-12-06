@@ -2,7 +2,7 @@
 
 > 站点：https://www.olevod.com/ （Vue3 + Pinia + plyr，接口域 api.olelive.com）
 > 旧版站：https://www.olehdtv.com/ （MacPlayer + plyr3，同一套数据）
-> 版本：2.6.0
+> 版本：2.7.0
 
 ## 一键安装
 
@@ -10,6 +10,61 @@ https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts
 
 Chrome/Edge 138+ 需在扩展详情里打开「允许用户脚本」。缓存了旧版就加 `?cb=2`，或用 commit 地址（raw 的 CDN 边缘缓存约 5 分钟）。
 
+## 2.7.0 改了什么：手机版超清 + 清掉两端广告
+
+用户提了两件事：「手机版也要自动选择超清」「清掉手机端和 PC 端全部的广告」。查下来，这两件事的难点都不在工程量，而在**之前找错了地方**。
+
+### 手机版：站点根本没有清晰度菜单
+
+移动端没有独立域名，m.olevod.com / tv.olevod.com 都连不上，**同域 www.olevod.com 靠 UA 分流**。iPhone UA 拿到的播放页 HTML 只有 4519 字节（PC 是 7832），播放器**不是 plyr，是 xgplayer + 站点自研插件**。
+
+| 端 | 清晰度载体 | 能不能点 |
+|---|---|---|
+| PC | 组件内部 state `resolutionValueList = [{超清蓝光,2},{高清,1}]`，**DOM 里没有 .resolution-box** | 原来脚本找 `.resolution-box .list`，一直空转 |
+| 手机 | xgplayer 插件 PluginDefinitionVod 渲染的 `.rate-ui > .rate-list.rate-list2`（文案「超清」+ VIP 角标） | 点它会 `emit("xg-resolution-vip")` → `switchURL(vip_urls[0].url)` |
+
+更关键的是移动端**初始地址只有 isVip 且 resolution==2 才用 1080**：
+
+```js
+let ut = n.videoInfo.urls.find(w => w.index == n.level);
+if (ut && ut.vip && !i.isVip && i.indexData.auth_tv) { ne.value = !0; y.value.pause(); return }
+At = ut.url; ... if (_.value == 2 && i.isVip) At = Wt.vip_urls[0].url
+```
+
+所以 2.7.0 做两件事，缺一不可：
+
+1. **数据层直接换链**：promoteUltra() 早就在把 `urls[].url` 换成 `vip_urls[0].url`（1080），移动端一进页面拿到的就是超清地址，不依赖任何点击；
+2. **UI 层补点一次**：pickUltra() 的选择器加上 `.rate-ui .rate-list`，并新加两道闸——**没有真 1080 链绝不点**（点了会 `switchURL(undefined)` 直接黑屏）、**当前 src 已经在放超清就不点**（避免重启流黑一下）。
+
+顺带修了个更底层的 bug：getPinia() 只查 `#app`，而移动端是 `app.mount("#root", !1)`——**手机版一直拿不到 Pinia store**，等于伪造会员、静音弹窗在移动端全部失效。现在按 `#app → #root → #__nuxt → body > div` 依次找。
+
+### PC 端：自动超清也别点菜单
+
+PC 的 `_e(e)` 是「点超清」的真实入口：`if(2==e.value){ if(!isUser) → setUserDlg(true)+pause(); if(!isVip) → setVipDlg(true) }`。2.7.0 不点它——**数据层已经把 url 换成 1080**，PlayerVod 里 `2==q.value&&v.isVip&&(H.value.url=H.value.vip_urls[0].url)` 直接生效，起播即超清，也就没有 pause 一下的抖动。
+
+### 广告：两端来源完全不同
+
+| 位置 | 来源 | 2.7.0 做法 |
+|---|---|---|
+| 手机开屏 | 移动 HTML 内联 `#loading-box` + `static.olelive.com/daa295a5….js?t=<分钟>` 的 initAds()，塞一张 5 秒倒计时贴图，链到 ladyoffices.com/tag23?channelCode=AD02 | ① sessionStorage.indexdate 预置占位（脚本自己的免广告条件之一）② 每 1 秒把 window.initAds / onAdsHide 盖成空函数 ③ CSS + 扫描双保险隐藏 #loading-box/#adtime/#adsnum |
+| PC 播放页 | /v1/pub/index/anchor/check/pc/e：E2 t.me/s7yl、E3 153.43.208.186:65034、E4 trackercompass、**E21 播放暂停 → ladyoffices**、APACDEX_PC_E1 | **在接口响应里把 data 清空**（新增 patchAnchor），站点拿不到任何一条就不用渲染；DOM 再按域名兜底隐藏 |
+| PC 详情页 | anchor/check/pc/d：D1 ladyoffices、D2 m8hy.com | 同上 |
+| 两者共用 | plyr 自带 Google IMA（imasdk.googleapis.com + aniview VAST）——但站点默认 `ads:{enabled:!1}`，**没开** | CSS 兜底隐藏 .ima-ad-container/.videoAdUi/.plyr__ads |
+
+adSeal() 为什么每秒重复压：广告脚本自己会在 window.onload 里调 initAds()，而且**另一个 script 可以重新声明同名函数**——defineProperty 挡不住函数声明覆盖可配置属性，所以改成「谁写回来就再盖掉」。
+
+### 实测
+
+| 场景 | 结果 |
+|---|---|
+| 移动端点「超清」（有 1080 链） | 点 1 次，definition-text 变「超清」 |
+| 移动端无 1080 链的条目 | 不点（0 次），不会切到空地址 |
+| 当前已在放 1080 | 不点，只把角标文案改成「超清」 |
+| PC 播放页 anchor 响应 | `{"code":0,"data":[],"msg":"ok"}`，E21/D1/D2 全部拦掉 |
+| 移动开屏广告 | #loading-box 保持 display:none，initAds 被覆盖为 no-op |
+| 移动端 Pinia | #root 上拿到 store，isVip=true、groupId=3、setUserDlg 已改写 |
+
+面板多了「去掉播放器广告」开关（默认开），统计行多了「去广告 N」。
 ## 2.6.0 改了什么：换掉假源、按片长认正片
 
 用户问「为什么五十度灰还是解说版，外源都没有吗」。查下去发现两件事：**一个是源坏了，一个是判断标准错了。**
@@ -148,25 +203,26 @@ jy 的 m3u8 不带 `RESOLUTION`，面板上这类片子分辨率显示为空，�
 
 右下角 36px「OV」圆点，点开是开关卡片；再点圆点或点「收起」关闭。
 
-统计行：`拦截 N · 外源 N · 补址 N · 超清 N · 自检 N · 直播 N · 去水印 N · 免登录 N · 解说兜底 N · 推演补链 N · 未命中 N`。
+统计行：`拦截 N · 外源 N · 补址 N · 超清 N · 自检 N · 直播 N · 去水印 N · 免登录 N · 去广告 N · 解说兜底 N · 推演补链 N · 未命中 N`。
 
 - **拦截为 0** → 脚本没拿到接口响应（没装成 / 被别的扩展抢了 XHR）。
 - **推演补链 N** → 短剧时间轴推演补出来的集数（不算「外源」，没走网络搜片）。
 - **未命中 N** → 这条片子在所有可用采集源都没有可播链。
 - **解说兜底 N** → 放的是解说版，不是正片。
-- **去水印 N / 免登录 N** → 本页清掉的节点数与压掉的登录打扰次数（能直观看出到底有没有东西被清）。
+- **去水印 N / 免登录 N / 去广告 N** → 本页清掉的节点数、压掉的登录打扰次数、拦掉的广告位条数。
 
 | 开关 | 默认 | 实际作用 |
 |---|---|---|
 | 外部源解锁 VIP | 开 | 详情是空壳时，按片名搜采集源并接管播放地址（核心） |
 | 短剧推演补链 | 开 | 用 `clipFrom/clipTo` 时间轴把服务端没下发的后半段集数算出来 |
 | 超清优先 | 开 | `vip_urls[0].url`（1080p）与原始档互换，播放器默认上超清 |
-| 自动切超清 | 开 | 清晰度菜单还停在高清时自动点「超清」 |
+| 自动切超清 | 开 | 数据层已换 1080；UI 层再补点一次（手机 `.rate-list2`），无 1080 链时不点 |
 | 直播解锁 | 开 | 直播详情 `vip=false`，档位默认超清 |
 | 倍速解锁 | 开 | 1.5x / 2.0x / 3.0x 不再要求会员 |
 | 旧版站换源 | 开 | olehdtv 播放页取新站同号条目的 1080p 地址，直接 `hls.loadSource` 换源 |
 | 去水印/遮罩 | 开 | 隐藏 `#vodTitle`、VIP/广告遮罩、jessibuca 水印 div |
 | 不弹登录窗 | 开 | store 层关掉弹窗触发 + 按住 pause + 过滤登录提示条 |
+| 去掉播放器广告 | 开 | 清空 anchor/check 响应 + 隐藏 #loading-box / #adsMaskBox / iframe 广告 + 压住 initAds |
 | 裁边去角标 | 关 | video `scale(1.09)` + 容器 `overflow:hidden`，把贴边的台标裁出画面 |
 | 面板显示 | 开 | 关掉后圆点和卡片都隐藏 |
 
