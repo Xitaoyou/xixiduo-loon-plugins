@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.5.1
+// @version      2.6.0
 // @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 超清 1080p 优先 / 去播放器水印遮罩 / 拦截登录弹窗 / 倍速 / 直播 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
@@ -22,7 +22,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.5.1";
+  var VERSION = "2.6.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -136,10 +136,17 @@
   }
 
   // ---------- 外部采集源：片名 -> 逐集 m3u8 ----------
+  // bd(apibdzy) 已下线：它给的 m3u8 是 media playlist，但每个分片实际是 JPEG 占位图
+  // （实测 老千2 4395 段全是 image/jpeg，ff d8 ff e0 开头），点了必黑屏。
+  // jy(jyzyapi) 顶上来：分片真 video/mp2t 且 ACAO=*，实测 角头2 126 分正片、小巷人家 40 集全。
+  // 只留实测能出片的两个源（2025-12 复核 16 部片逐条验链）：
+  //   ry(cj.rycjapi) 分片 video/mp2t + ACAO:*，快，覆盖最广
+  //   jy(jyzyapi)    分片 video/mp2t + ACAO:*，正片多（角头2/小巷人家 40 集只有它有）
+  // 已剔除：bd(apibdzy) 的 m3u8 分片实际是 JPEG 占位图（ff d8 ff e0），点了必黑；
+  //         lz(lziapi) 元数据齐全但 CDN 全 404，只是白等 2 秒。
   var SRC = [
     { id: "ry", api: "https://cj.rycjapi.com/api.php/provide/vod/" },
-    { id: "bd", api: "https://api.apibdzy.com/api.php/provide/vod/" },
-    { id: "lz", api: "https://cj.lziapi.com/api.php/provide/vod/" }
+    { id: "jy", api: "https://jyzyapi.com/api.php/provide/vod/" }
   ];
   // 装了 Tampermonkey/Violentmonkey 时 GM_xmlhttpRequest 直接跨域（约 1s，不用中转）。
   // 纯浏览器环境退回文本中转：jina 加 x-respond-with: text 直出正文（预检已放行该头），
@@ -291,34 +298,47 @@
   }
   // 只有 master→子列表都 200 且带 #EXTM3U 才算「浏览器里点开能播」。
   // 站点自家 CDN 就出现过 master 200 / 子列表 403 的情况：只看 master 会误判成好链。
-  function probeUrl(url, retry) {
-    if (!url) return Promise.resolve(0);
+  // #EXTINF 求和 = 这条 playlist 一共多长。时长是区分「正片 / 解说」最硬的信号：
+  // 解说版 12–39 分钟，正片 86–146 分钟，不依赖片名里有没有 [电影解说] 后缀。
+  function playlistSec(body) {
+    var re = /#EXTINF:([0-9.]+)/g, m, sum = 0;
+    while ((m = re.exec(String(body || "")))) sum += parseFloat(m[1]) || 0;
+    return Math.round(sum);
+  }
+  // 返回 { reso, dur }：reso 是宽度（判不出来记 1），dur 是秒数（判不出来记 0）。
+  function probeInfo(url, retry) {
+    if (!url) return Promise.resolve(null);
     var fetcher = GMREQ ? gmGet : function (u, ms) { return timeoutFetch(u, ms); };
     return fetcher(url, 9000).then(function (r) {
       // 采集源 CDN 有瞬时 403/超时（同一链接隔 0.5s 再请求就是 200），
       // 一次判死会整片误判「无源」，所以非 200 一律补试一次。
       if (r.status !== 200 && !retry) {
-        return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return probeUrl(url, 1); });
+        return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return probeInfo(url, 1); });
       }
-      if (r.status !== 200 || r.body.indexOf("#EXTM3U") < 0) return 0;
+      if (r.status !== 200 || r.body.indexOf("#EXTM3U") < 0) return null;
       var mr = /RESOLUTION=(\d+)x(\d+)/.exec(r.body);
       var mres = mr ? (parseInt(mr[1], 10) || 0) : 0;
+      var dur = playlistSec(r.body);
       var ls = r.body.split(/\r?\n/), i, sub = "";
       for (i = 0; i < ls.length; i++) {
         var L = ls[i].trim();
         if (L && L.charAt(0) !== "#") { sub = L; break; }
       }
-      if (!sub) return mres || 1;
-      if (/\.(ts|m4s|mp4|aac|key)(\?|$)/i.test(sub)) return mres || 1;
+      if (!sub) return { reso: mres || 1, dur: dur };
+      if (/\.(ts|m4s|mp4|aac|key)(\?|$)/i.test(sub)) return { reso: mres || 1, dur: dur };
       var base = url.replace(/[^\/]*$/, "");
       var vurl = sub.indexOf("http") === 0 ? sub : base + sub;
       return fetcher(vurl, 9000).then(function (v) {
-        if (v.status !== 200 || v.body.indexOf("#EXTM3U") < 0) return 0;
-        if (mres) return mres;
+        if (v.status !== 200 || v.body.indexOf("#EXTM3U") < 0) return null;
+        var sd = dur || playlistSec(v.body);
+        if (mres) return { reso: mres, dur: sd };
         var sm = /RESOLUTION=(\d+)x(\d+)/.exec(v.body);
-        return sm ? (parseInt(sm[1], 10) || 1) : 1;
-      }, function () { return 0; });
-    }, function () { return 0; });
+        return { reso: sm ? (parseInt(sm[1], 10) || 1) : 1, dur: sd };
+      }, function () { return null; });
+    }, function () { return null; });
+  }
+  function probeUrl(url, retry) {
+    return probeInfo(url, retry).then(function (r) { return r ? r.reso : 0; }, function () { return 0; });
   }
   function verifyPlay(url) { return probeUrl(url); }
 
@@ -494,9 +514,10 @@
     function one(c) {
       var u = c.eps && c.eps[0] ? c.eps[0][1] : "";
       if (!u) return Promise.resolve(null);
-      return probeUrl(u).then(function (r) {
+      return probeInfo(u).then(function (r) {
         if (!r) return null;
-        c.reso = r;
+        c.reso = r.reso;
+        c.dur = r.dur || 0;
         return c;
       }, function () { return null; });
     }
@@ -512,7 +533,11 @@
     return run(0, []).then(function (ok) {
       if (!ok.length) return null;
       // byMatch：解说兜底时先看「是不是这片子的」，不然会挑中同名不同片的短剧
+      // 时长优先于分辨率：解说版也能给 1080，但只有 12 分钟——用户要的是正片。
+      // 45 分钟以下的一律视为解说/短片（正片实测最短 86 分），时长判不出来（0）时不参与比较。
       ok.sort(function (a, b) {
+        var ad = (a.dur || 0) >= 2700 ? 1 : 0, bd = (b.dur || 0) >= 2700 ? 1 : 0;
+        if (bd !== ad) return bd - ad;
         if (byMatch) {
           var am = (a.match || 0) >= 40 ? 1 : 0, bm = (b.match || 0) >= 40 ? 1 : 0;
           if (bm !== am) return bm - am;
@@ -521,7 +546,10 @@
         if (b.reso !== a.reso) return b.reso - a.reso;
         return b.score - a.score;
       });
-      return ok[0];
+      // 选中的是短版本（解说/片段）时打上 narr 标记，applyExt 会把标题写明「（解说）」
+      var win = ok[0];
+      if (!win.nar && win.dur && win.dur < 2700 && !(win.eps && win.eps.length > 1)) win.narr = 1;
+      return win;
     });
   }
 
