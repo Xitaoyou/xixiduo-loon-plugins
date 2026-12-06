@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         kubb.tv 会员解锁（酷播）
 // @namespace    https://www.kubb.tv/
-// @version      2.3.0
-// @description  kubb.tv 会员态 / 2 倍速 / 广告清理 / 多源高清（魔都 1920x800 实测可播）/ 直链播放
+// @version      2.4.0
+// @description  kubb.tv 会员态 / 广告清理 / 选到假档位自动搜同名高清（>576P 才跳）/ 进页静默预搜 + 底部提示 / 直链播放
 // @author       Little Code Sauce
 // @match        https://www.kubb.tv/*
 // @match        https://m.kubb.tv/*
@@ -29,7 +29,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "2.3.0";
+  var VERSION = "2.4.0";
   var API_RE = /^https?:\/\/(m10\.kubb\.tv|api\.miolive\.tv|rankv21\.kubb\.tv|w\.anybound\.vip|upload\.kubb\.tv|m\.kubb\.tv|www\.kubb\.tv)\//i;
   var PLAY_RE = /\/video\/(play|getlastview)/i;
   var CFG_KEY = "kubb.vip.cfg";
@@ -353,6 +353,8 @@
       }
       if (mpd) probeDash(mpd);
       if (window.__kubbVipRender) window.__kubbVipRender();
+      /* 档位已抓到 = 视频真的在播了，这时才去后台搜同名源（片名也才拿得到） */
+      try { scheduleAutoscan(); } catch (e) {}
     } catch (e) {}
   }
 
@@ -520,49 +522,8 @@
     } catch (e) {}
   }
 
-  /* ---------------- 倍速强制 ----------------
-     站点自己的倍速菜单走 2.js checkIfNeedToggle：t=5(2.0x) 时要求 user.id 真值且 roleId!==0，
-     否则强制退出全屏并弹充值框。伪造 user 能过这个判断，但为了「点了就一定生效」，
-     这里再挂一层兜底：用户选过的倍速直接压到 <video>.playbackRate 上，
-     并且监听 ratechange，站点把它改回 1.0 时再压回去。 */
-  var SPEED = { rate: 1, on: false };
-
-  function loadSpeed() {
-    try {
-      var s = localStorage.getItem("kubb.vip.speed");
-      if (s) { var v = parseFloat(s); if (v >= 0.5 && v <= 3) SPEED.rate = v; }
-    } catch (e) {}
-    SPEED.on = SPEED.rate !== 1;
-  }
-
-  function saveSpeed() {
-    try { localStorage.setItem("kubb.vip.speed", String(SPEED.rate)); } catch (e) {}
-  }
-
-  function applyRate(v) {
-    if (!v || SPEED.rate === 1) return false;
-    try {
-      if (Math.abs(v.playbackRate - SPEED.rate) > 0.01) { v.playbackRate = SPEED.rate; return true; }
-    } catch (e) {}
-    return false;
-  }
-
-  function sweepSpeed() {
-    if (!CFG.speed || SPEED.rate === 1 || !document.querySelectorAll) return;
-    try {
-      var vs = document.querySelectorAll("video");
-      for (var i = 0; i < vs.length; i++) applyRate(vs[i]);
-    } catch (e) {}
-  }
-
-  try {
-    document.addEventListener("ratechange", function (ev) {
-      if (!CFG.speed || SPEED.rate === 1) return;
-      applyRate(ev.target);
-    }, true);
-  } catch (e) {}
-  setInterval(sweepSpeed, 1000);
-  loadSpeed();
+  /* 倍速那套（本地强制 playbackRate + ratechange 回压 + 面板开关）已按需求移除：
+     站点自己的倍速菜单在会员态伪造之后本来就能用。 */
 
   /* ---------------- UI ---------------- */
 
@@ -927,10 +888,141 @@
     return sc;
   }
 
+  /* 后台静默扫描时不能弹一堆 toast（用户正在看片），所有进度提示走这里 */
+  function say(msg) {
+    if (STATE.hd && STATE.hd.silent) return;
+    toast(msg);
+  }
+
   /* 探测是逐条返回的：面板和浮层都要跟着刷新，否则用户看到的永远是第一秒的快照 */
   function hdRefresh() {
     render();
     try { if (typeof window.__kubbVipHdPaint === "function") window.__kubbVipHdPaint(); } catch (e) {}
+  }
+
+  /* ---------------- 底部提示条：问要不要跳到同名高清源 ----------------
+     半透明贴底，5 秒不动自动消失；点「立即跳转」才换源，不点就继续留在站内档位。 */
+  var askBar = null, askTimer = 0;
+
+  function promptBar(text, btnText, onGo) {
+    try {
+      if (askBar && askBar.parentNode) askBar.remove();
+      if (askTimer) clearTimeout(askTimer);
+      var bar = document.createElement("div");
+      bar.id = "kubb-vip-ask";
+      bar.style.cssText = "position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:2147483644;" +
+        "display:flex;align-items:center;gap:10px;max-width:min(92vw,560px);" +
+        "background:rgba(15,23,42,.78);color:#e5e7eb;border:1px solid rgba(148,163,184,.35);" +
+        "border-radius:10px;padding:9px 12px;font:13px/1.4 system-ui;" +
+        "box-shadow:0 8px 26px rgba(0,0,0,.45);backdrop-filter:blur(6px)";
+      var span = document.createElement("span");
+      span.textContent = text;
+      span.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis";
+      var go = document.createElement("button");
+      go.textContent = btnText;
+      go.style.cssText = "background:#0f766e;color:#fff;border:0;border-radius:7px;padding:5px 11px;" +
+        "cursor:pointer;font:12px/1.3 system-ui;white-space:nowrap";
+      go.onclick = function () { hideBar(); try { onGo(); } catch (e) {} };
+      var no = document.createElement("button");
+      no.textContent = "\u00d7";
+      no.style.cssText = "background:transparent;color:#94a3b8;border:0;cursor:pointer;font:14px/1 system-ui;padding:0 2px";
+      no.onclick = hideBar;
+      bar.append(span, go, no);
+      document.body.appendChild(bar);
+      askBar = bar;
+      askTimer = setTimeout(hideBar, 5000);
+    } catch (e) {}
+  }
+
+  function hideBar() {
+    if (askTimer) { clearTimeout(askTimer); askTimer = 0; }
+    if (askBar && askBar.parentNode) askBar.remove();
+    askBar = null;
+  }
+
+  /* 只在高于 576P 时动作：站内最高就是 576P，等于它没有意义 */
+  function pickAbove576(list, jump) {
+    var okList = (list || []).filter(function (x) { return x.ok; });
+    var area = function (x) { return x.res ? x.res.w * x.res.h : 0; };
+    var need = okList.filter(function (x) { return !x.res; }).slice(0, 3);
+    Promise.all(need.map(function (x) {
+      return hdSpsOnDemand(x.url).then(function (sp) {
+        if (sp && sp.w > 0) x.res = sp;
+      }).catch(function () {});
+    })).then(function () {
+      var better = okList.filter(function (x) { return area(x) > 1024 * 576; });
+      /* 预告/花絮/解说即使 1920x1080 也不是正片，有正片就绝不推它们 */
+      var isTrailer = function (x) {
+        return /预告|片花|花絮|解说|TC|TS|抢先/i.test(String(x.label) + " " + String(x.remark));
+      };
+      var mainOnly = better.filter(function (x) { return !isTrailer(x); });
+      if (mainOnly.length) better = mainOnly;
+      better.sort(function (x, y) { return area(y) - area(x); });
+      hdRefresh();
+      if (!better.length) { say("同名源里没有高于 576P 的"); return; }
+      var t = better[0];
+      var res = t.res ? (t.res.w + "x" + t.res.h) : "高清";
+      if (jump) {
+        say("跳到 " + t.site + " " + res);
+        setTimeout(function () { jumpTo(better, 0); }, 120);
+        return;
+      }
+      promptBar("找到 " + t.site + " " + res + " 同名源", "立即跳转", function () {
+        jumpTo(better, 0);
+      });
+    });
+  }
+
+  /* 换源后若解码失败（H.265 / 坏分片）自动试下一个，直到放得出来为止 */
+  var jumpSeq = 0;
+
+  function jumpTo(list, i) {
+    var seq = ++jumpSeq;
+    if (!list || i >= list.length) {
+      if (i > 0) toast("这些同名源都放不出来，已全部试过");
+      return;
+    }
+    var t = list[i];
+    var res = t.res ? (t.res.w + "x" + t.res.h) : "高清";
+    toast("试 " + t.site + " " + res + (i ? "（第 " + (i + 1) + " 个）" : ""));
+    openPlayer(t.url, "hls");
+    var tries = 0;
+    var timer = setInterval(function () {
+      if (seq !== jumpSeq) { clearInterval(timer); return; }
+      tries++;
+      var w = document.getElementById("kubb-vip-player");
+      var vd = w && w.querySelector("video");
+      if (!w || !vd) { if (tries > 8) clearInterval(timer); return; }
+      if (vd.videoWidth > 0 && !vd.error) { clearInterval(timer); return; }
+      if (vd.error || tries > 10) {
+        clearInterval(timer);
+        jumpTo(list, i + 1);
+      }
+    }, 900);
+  }
+
+  /* ---------------- 进播放页后台静默搜一遍 ----------------
+     抓到真实档位（说明视频已经在播）后自动跑一次 hdSearch：不弹 toast、不弹浮层，
+     只在搜到 >576P 时用底部提示条问一句。同一个 mediaKey 只搜一次。 */
+  var autoScanKey = "", autoScanTimer = 0;
+
+  function scheduleAutoscan() {
+    if (!CFG.hd || !STATE.captured || !STATE.mediaKey) return;
+    if (autoScanKey === STATE.mediaKey) return;
+    if (STATE.hd && STATE.hd.status === "loading") return;
+    if (autoScanTimer) return;
+    autoScanTimer = setTimeout(function () {
+      autoScanTimer = 0;
+      if (!CFG.hd || !STATE.captured) return;
+      var names = hdCandidates();
+      if (!names.length) return;
+      if (autoScanKey === STATE.mediaKey) return;
+      autoScanKey = STATE.mediaKey;
+      STATE.hd = STATE.hd || {};
+      STATE.hd.silent = 1;
+      STATE.hd.ask = 1;
+      hdSearch();
+    }, 2500);
   }
 
   function hdSearch() {
@@ -940,7 +1032,9 @@
     var epKey = hdEpisodeKey(STATE.ep || (/(\d{8})/.test(String(STATE.title || "")) ? STATE.title : ""));
     /* auto（一键直连）必须跨过这次重置，否则按钮设完标志立刻被自身清掉 */
     var autoKeep = (STATE.hd && STATE.hd.auto) || 0;
-    STATE.hd = { status: "loading", name: name, names: names, ep: epKey, list: [], best: null, diag: [], auto: autoKeep };
+    var silentKeep = (STATE.hd && STATE.hd.silent) || 0;
+    var askKeep = (STATE.hd && STATE.hd.ask) || 0;
+    STATE.hd = { status: "loading", name: name, names: names, ep: epKey, list: [], best: null, diag: [], auto: autoKeep, silent: silentKeep, ask: askKeep };
     hdRefresh();
 
     var jobs = [];
@@ -990,7 +1084,7 @@
       STATE.hd.list = uniq;
       STATE.hd.status = uniq.length ? "ok" : "empty";
       hdRefresh();
-      if (!uniq.length) { toast("公开源里没搜到「" + names.slice(0, 2).join(" / ") + "」"); return; }
+      if (!uniq.length) { say("公开源里没搜到「" + names.slice(0, 2).join(" / ") + "」"); return; }
 
       /* 探测真实分辨率：并发 3 条，边探边刷新浮层（全串行 13 条要 50 秒以上） */
       var idx = 0;
@@ -1019,21 +1113,15 @@
           for (var bi = 0; bi < uniq.length; bi++) { if (uniq[bi].ok) { STATE.hd.best = uniq[bi]; break; } }
           STATE.hd.status = "done";
           hdRefresh();
-          if (STATE.hd.best) toast("找到 " + uniq.length + " 条源" + (STATE.hd.best.res ? "，最高 " + STATE.hd.best.res.w + "x" + STATE.hd.best.res.h : ""));
-          /* 一键直连：搜索完成后自动用最高分可播源起播，用户不用再点一层。
-             有些源 m3u8 里没有 RESOLUTION（只有 NAME="HD"），起播前解一次 SPS 补真实宽高，
-             这样面板上显示的就是真实分辨率而不是问号。 */
-          if (STATE.hd.auto && STATE.hd.best && STATE.hd.best.ok) {
+          if (STATE.hd.best) say("找到 " + uniq.length + " 条源" + (STATE.hd.best.res ? "，最高 " + STATE.hd.best.res.w + "x" + STATE.hd.best.res.h : ""));
+          /* 只认高于 576P 的源（站内最高就是 576P，等于或更低没意义）。
+             很多源 master 只写 NAME="HD" 没有 RESOLUTION，先解一次 SPS 拿真实宽高。
+             模式二选一：auto=1 直接跳；否则弹底部提示条问用户。 */
+          if (STATE.hd.auto || STATE.hd.ask) {
+            var wasAuto = !!STATE.hd.auto;
             STATE.hd.auto = 0;
-            var target = STATE.hd.best;
-            var launch = function () { openPlayer(target.url, "hls"); };
-            if (!target.res) {
-              hdSpsOnDemand(target.url).then(function (sp) {
-                if (sp && sp.w > 0) { target.res = sp; hdRefresh(); }
-              }).catch(function () {}).then(function () { setTimeout(launch, 120); });
-            } else {
-              setTimeout(launch, 120);
-            }
+            STATE.hd.ask = 0;
+            pickAbove576(uniq, wasAuto);
           }
           return;
         }
@@ -1259,35 +1347,27 @@
       }
 
       if (CFG.hd) {
-        var hdLabel = "\uD83D\uDD0E 多源高清";
-        if (busy) hdLabel = "\uD83D\uDD0E 搜索中\u2026";
-        else if (got) hdLabel = "\uD83D\uDD0E " + (got.res ? got.res.w + "x" + got.res.h : "已找到");
-        else if (STATE.hd && STATE.hd.status === "done") hdLabel = "\uD83D\uDD0E 无可用源";
-        row(hdLabel, "#0891b2", function () {
-          var cur = STATE.hd || {};
-          if (!cur.list || !cur.list.length) { hdSearch(); setTimeout(openHD, 200); }
-          else { openHD(); }
-        }, "按片名去公开采集接口找同名片，列出所有源自己挑");
-        /* 官方站内最高只到 576P（720 档同一条流，实际 864x362），1080P 只能走外部采集源。
+        /* 官方站内最高只到 576P（720 档同一条流，实际 864x362），1080P 只能走外部同名源。
            这个按钮是「一次点击直接出画」：搜完自动挑最高分可播源起播。 */
         row("\u26a1 1080P 直连", "#0f766e", function () {
           STATE.hd = STATE.hd || {};
           STATE.hd.auto = 1;
+          STATE.hd.silent = 0;
           hdSearch();
           toast("正在搜同名 1080P 源，找到就自动起播");
-        }, "按片名搜公开采集源，自动挑最高分可播源直接播放（魔都 1920x800 实测可播）");
-      }
+        }, "按片名搜公开采集源，自动挑高于 576P 的源直接播放（魔都 1920x800 实测可播）");
 
-      if (CFG.speed) {
-        row("\u23e9 " + SPEED.rate.toFixed(1) + "x" + (SPEED.rate === 1 ? " \u2192 2.0x" : " \u2192 1.0x"),
-          SPEED.rate === 1 ? "#374151" : "#b45309",
-          function () {
-            SPEED.rate = SPEED.rate === 1 ? 2 : 1;
-            saveSpeed();
-            sweepSpeed();
-            toast(SPEED.rate === 1 ? "倍速已恢复 1.0x" : "已强制 " + SPEED.rate.toFixed(1) + "x");
-            render();
-          }, "点一下在 1.0x / 2.0x 之间切换，绕过站点会员弹窗");
+        var hdLabel = "\uD83D\uDD0E 其他来源";
+        if (busy) hdLabel = "\uD83D\uDD0E 搜索中\u2026";
+        else if (got) hdLabel = "\uD83D\uDD0E 其他来源 " + (got.res ? got.res.w + "x" + got.res.h : "");
+        else if (STATE.hd && STATE.hd.status === "done") hdLabel = "\uD83D\uDD0E 无可用源";
+        row(hdLabel, "#0891b2", function () {
+          var cur = STATE.hd || {};
+          STATE.hd = cur;
+          cur.silent = 0;
+          if (!cur.list || !cur.list.length) { hdSearch(); setTimeout(openHD, 200); }
+          else { openHD(); }
+        }, "把搜到的同名源全列出来自己挑（8 家采集站，按集匹配排序）");
       }
 
       var sum = "v" + VERSION;
@@ -1316,10 +1396,92 @@
     box.appendChild(knob);
   }
 
+  /* ---------------- 选到没有地址的清晰度 → 自动跑「1080P 直连」 ----------------
+     站内 2160 / 1080 档的 clarity[].path 恒为 null，用户一点就卡在「正在切换清晰度」。
+     以前是被动切回 576P（等于白点），现在直接把外部同名源搜起来，谁高于 576P 就起播谁。 */
+  var QUAL = { last: 0, busy: false };
+
+  /* 档位标签（"超清"/"蓝光1080P"/"720P"）→ 这个档有没有真实地址 */
+  function tierHasPath(label) {
+    var s = String(label || "");
+    var d = (s.match(/\d{3,4}/) || [])[0] || "";
+    if (!d) return true;
+    for (var i = 0; i < STATE.clarity.length; i++) {
+      var c = STATE.clarity[i];
+      if (String(c.label).indexOf(d) >= 0) return !!c.hasPath;
+    }
+    return true;
+  }
+
+  function auto1080(why) {
+    var now = Date.now();
+    if (QUAL.busy || now - QUAL.last < 15000) return false;
+    if (STATE.hd && STATE.hd.status === "loading") return false;
+    QUAL.busy = true;
+    QUAL.last = now;
+    STATE.hd = STATE.hd || {};
+    STATE.hd.auto = 1;
+    STATE.hd.silent = 0;
+    toast(why + " → 自动搜同名高清源…");
+    hdSearch();
+    setTimeout(function () { QUAL.busy = false; }, 3000);
+    return true;
+  }
+
+  /* 站点的档位菜单是 Angular 自绘节点（.bitrates-available > .item），
+     层级/类名会变，所以两条腿走路：①直接给已知选择器命中到的档位节点挂 click；
+     ②再兜一层捕获阶段监听，防止换皮后选择器失效。 */
+  var TIER_SEL = ".bitrates-available .item,.bitrates-available>div,.resolution-box .list," +
+    ".quality-list li,.bitrates li,[class*=bitrate] li,[class*=resolution] .list";
+
+  function bindTierNodes() {
+    var nodes;
+    try { nodes = document.querySelectorAll(TIER_SEL); } catch (e) { return; }
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (n.__kvTier) continue;
+      n.__kvTier = 1;
+      (function (node) {
+        node.addEventListener("click", function () {
+          var t = String(node.textContent || "").replace(/\s+/g, " ").trim();
+          if (!t || t.length > 16) return;
+          if (!/(\d{3,4}\s*P|4K|超清|蓝光|标清|高清)/i.test(t)) return;
+          if (tierHasPath(t)) return;
+          auto1080("「" + t.slice(0, 12) + "」这一档没有地址");
+        }, true);
+      })(n);
+    }
+  }
+
+  function watchQuality() {
+    try { bindTierNodes(); } catch (e) {}
+    try {
+      document.addEventListener("click", function (ev) {
+        var el = ev.target;
+        var hop = 0;
+        while (el && el !== document.body && hop++ < 6) {
+          var rawCls = (el.className && el.className.baseVal !== undefined) ? el.className.baseVal : (el.className || "");
+          var cls = String(rawCls || "");
+          var pcls = String((el.parentNode && el.parentNode.className) || "");
+          var kids = el.children ? el.children.length : 0;
+          var inMenu = /resolution|bitrate|quality|clarity|switch|qly|sharp|item/i.test(cls + " " + pcls);
+          var t = String(el.textContent || "").replace(/\s+/g, " ").trim();
+          /* 站点菜单项形如「蓝光1080P」「高清720P」「4K (客户端)」，只认短文本 + 落在档位容器里的节点 */
+          var looksTier = t.length <= 16 && /(\d{3,4}\s*P|4K|超清|蓝光|标清|高清)/i.test(t);
+          if (kids <= 1 && looksTier && inMenu && !tierHasPath(t)) {
+            auto1080("「" + t.slice(0, 12) + "」这一档没有地址");
+            return;
+          }
+          el = el.parentNode;
+        }
+      }, true);
+    } catch (e) {}
+  }
+
   /* ---------------- 卡死的「正在切换清晰度」自愈 ----------------
      点了没有地址的高清档，播放器会停在 isSwitching=true 且没有复位路径。
-     这里每 2 秒巡检一次：发现该提示持续超过 4 秒，就把角标摘掉并把 hls.js
-     的当前 level 拉回有地址的那一档，避免用户以为还在加载。 */
+     这里每 2 秒巡检一次：发现该提示持续超过 1.5 秒，就去搜同名高清源
+     （搜不到才退回服务端真实下发的那一路），避免用户盯着一个转圈。 */
   var switchStuckSince = 0;
 
   function selfHealSwitch() {
@@ -1332,11 +1494,13 @@
     if (/正在切换/.test(txt)) {
       var now = Date.now();
       if (!switchStuckSince) switchStuckSince = now;
-      if (now - switchStuckSince > 4000) {
+      if (now - switchStuckSince > 1500) {
         switchStuckSince = 0;
-        if (STATE.stream) {
-          toast("该档位没有地址，已切回 " + (STATE.tiers[0] ? STATE.tiers[0].label : "可用档"));
-          openPlayer(STATE.stream, "hls");
+        if (!auto1080("该档位没有地址")) {
+          if (STATE.stream) {
+            toast("该档位没有地址，已切回 " + (STATE.tiers[0] ? STATE.tiers[0].label : "可用档"));
+            openPlayer(STATE.stream, "hls");
+          }
         }
       }
     } else {
@@ -1381,12 +1545,18 @@
 
   console.info("[kubb] userscript v" + VERSION + " 已注入 " + location.host);
 
+  watchQuality();
   hidePageAds();
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { hidePageAds(); render(); });
   } else {
     render();
   }
-  setInterval(function () { if (!box || !box.isConnected) render(); sweepAds(); }, 4000);
+  setInterval(function () {
+    if (!box || !box.isConnected) render();
+    sweepAds();
+    try { scheduleAutoscan(); } catch (e) {}
+    try { bindTierNodes(); } catch (e) {}
+  }, 4000);
   document.addEventListener("click", function () { setTimeout(render, 1200); }, true);
 })();
