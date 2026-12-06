@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         kubb.tv 会员解锁（酷播）
 // @namespace    https://www.kubb.tv/
-// @version      2.4.1
-// @description  kubb.tv 会员态 / 广告清理 / 选到假档位自动搜同名高清（>576P 才跳）/ 进页静默预搜 + 底部提示 / 直链播放
+// @version      2.4.2
+// @description  kubb.tv 会员态 / 广告清理 / 选到假档位自动搜同名高清（>576P 才跳）/ 进页静默预搜并底部提示 / 直链播放
 // @author       Little Code Sauce
 // @match        https://www.kubb.tv/*
 // @match        https://m.kubb.tv/*
@@ -29,7 +29,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "2.4.1";
+  var VERSION = "2.4.2";
   var API_RE = /^https?:\/\/(m10\.kubb\.tv|api\.miolive\.tv|rankv21\.kubb\.tv|w\.anybound\.vip|upload\.kubb\.tv|m\.kubb\.tv|www\.kubb\.tv)\//i;
   var PLAY_RE = /\/video\/(play|getlastview)/i;
   var CFG_KEY = "kubb.vip.cfg";
@@ -79,6 +79,33 @@
     seen: 0, changed: 0, last: "", hosts: [], qualitySkipped: 0, fallbackIgnored: 0,
     permsFilled: 0, adStripped: 0
   };
+
+  /* ---------------- 换片代数 ----------------
+     后台搜索是异步的：用户换到下一部片时，上一部的搜索还在飞，回来就会把浮层盖到新片上。
+     每次换片给 GEN 加一，所有异步回调都带着自己那一代的号回来，号不对就直接丢弃。 */
+  var GEN = 0;
+
+  function bumpGen(why) {
+    GEN++;
+    try { hideBar(); } catch (e) {}
+    try { clearTimeout(autoScanTimer); } catch (e) {}
+    autoScanTimer = 0;
+    autoScanKey = "";
+    switchStuckSince = 0;
+    if (QUAL) { QUAL.last = 0; QUAL.busy = false; QUAL.noBetterKey = ""; }
+    if (STATE.hd) { STATE.hd.auto = 0; STATE.hd.ask = 0; STATE.hd.silent = 0; STATE.hd.gen = GEN; }
+    /* 换集后旧的浮层已经是上一集的内容，留着只会两路声音打架 */
+    try { if (overlayOpen()) closePlayer(); } catch (e) {}
+    try { LAST_SRC = ""; } catch (e) {}
+    try { jumpSeq++; } catch (e) {}
+    console.log("[kubb] " + why + "，重置后台搜索 (gen " + GEN + ")");
+  }
+
+  function isClientTier(t) {
+    /* 「4K (客户端)」这一档服务端只给客户端 App，网页点了只会弹「请用客户端」，
+       外部同名源也救不了它，所以整条链路都不该被它触发。 */
+    return /4K|客户端|client/i.test(String(t || ""));
+  }
 
   function isObj(v) { return v && typeof v === "object"; }
 
@@ -326,7 +353,20 @@
 
       STATE.clarity = all;
       STATE.tiers = real;
-      STATE.mediaKey = node.mediaKey || STATE.mediaKey;
+      /* 换集/换片时必须复位：否则上一部片的后台搜索回来还会把浮层盖到新片上。
+         同一部剧换集时 mediaKey 可能不变，所以 key 里还要带上集名（mediaTitle/playlist 选中项）。 */
+      var newKey = node.mediaKey || node.videoKey || node.key || "";
+      var prevKey = STATE.mediaKey;
+      var prevEp = STATE.ep;
+      var newEp = "";
+      if (node.mediaTitle && /\d{6,}/.test(String(node.mediaTitle))) newEp = String(node.mediaTitle);
+      if (Array.isArray(node.playlist) && node.playlist.length) {
+        var cur = null;
+        node.playlist.forEach(function (p) { if (p && (p.selected || p.isPlaying || p.current)) cur = p; });
+        if (cur) newEp = String(cur.title || cur.key || "");
+      }
+      if ((newKey && prevKey && newKey !== prevKey) || (newEp && prevEp && newEp !== prevEp)) bumpGen("换集或换片");
+      if (newKey) STATE.mediaKey = newKey;
       /* mediaTitle 在播放页常常是清晰度标签（"576"）而不是片名，这种值不能当片名用 */
       if (node.mediaTitle) {
         var mt = String(node.mediaTitle);
@@ -527,7 +567,14 @@
 
   /* ---------------- UI ---------------- */
 
+  var lastToastMsg = "", lastToastAt = 0;
+
   function toast(msg) {
+    /* 同一条提示 4 秒内只出现一次：自愈巡检每秒都在喊同一句时不再刷屏 */
+    var now = Date.now();
+    if (msg === lastToastMsg && now - lastToastAt < 4000) return;
+    lastToastMsg = msg;
+    lastToastAt = now;
     var d = document.createElement("div");
     d.textContent = msg;
     d.style.cssText = "position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:2147483647;" +
@@ -613,6 +660,8 @@
     if (w) w.remove();
     if (pauseWatch) { clearInterval(pauseWatch); pauseWatch = 0; }
     resumeSite();
+    /* 关掉后允许再开同一条地址；不重置会出现「点播放没反应」 */
+    LAST_SRC = "";
   }
 
   var LAST_SRC = "";
@@ -1007,7 +1056,7 @@
   }
 
   /* 只在高于 576P 时动作：站内最高就是 576P，等于它没有意义 */
-  function pickAbove576(list, jump) {
+  function pickAbove576(list, jump, gen) {
     var okList = (list || []).filter(function (x) { return x.ok; });
     var area = function (x) { return x.res ? x.res.w * x.res.h : 0; };
     var need = okList.filter(function (x) { return !x.res; }).slice(0, 3);
@@ -1016,6 +1065,8 @@
         if (sp && sp.w > 0) x.res = sp;
       }).catch(function () {});
     })).then(function () {
+      /* 换片了就别再拿上一部片的候选去盖新片 */
+      if (gen !== undefined && gen !== GEN) return;
       var better = okList.filter(function (x) { return area(x) > 1024 * 576; });
       /* 预告/花絮/解说即使 1920x1080 也不是正片，有正片就绝不推它们 */
       var isTrailer = function (x) {
@@ -1025,16 +1076,22 @@
       if (mainOnly.length) better = mainOnly;
       better.sort(function (x, y) { return area(y) - area(x); });
       hdRefresh();
-      if (!better.length) { say("同名源里没有高于 576P 的"); return; }
+      if (!better.length) {
+        /* 这一集确实没有更高的源：记下来，之后点档位不再重跑搜索（用户抱怨的「一直跳」） */
+        QUAL.noBetterKey = STATE.mediaKey || "";
+        say("同名源里没有高于 576P 的，已留在站内档位");
+        return;
+      }
       var t = better[0];
       var res = t.res ? (t.res.w + "x" + t.res.h) : "高清";
       if (jump) {
         say("跳到 " + t.site + " " + res);
-        setTimeout(function () { jumpTo(better, 0); }, 120);
+        setTimeout(function () { jumpTo(better, 0, gen); }, 120);
         return;
       }
       promptBar("找到 " + t.site + " " + res + " 同名源", "立即跳转", function () {
-        jumpTo(better, 0);
+        if (gen !== undefined && gen !== GEN) return;
+        jumpTo(better, 0, gen);
       });
     });
   }
@@ -1042,7 +1099,8 @@
   /* 换源后若解码失败（H.265 / 坏分片）自动试下一个，直到放得出来为止 */
   var jumpSeq = 0;
 
-  function jumpTo(list, i) {
+  function jumpTo(list, i, gen) {
+    if (gen !== undefined && gen !== GEN) return;
     var seq = ++jumpSeq;
     if (!list || i >= list.length) {
       if (i > 0) toast("这些同名源都放不出来，已全部试过");
@@ -1055,6 +1113,7 @@
     var tries = 0;
     var timer = setInterval(function () {
       if (seq !== jumpSeq) { clearInterval(timer); return; }
+      if (gen !== undefined && gen !== GEN) { clearInterval(timer); return; }
       tries++;
       var w = document.getElementById("kubb-vip-player");
       var vd = w && w.querySelector("video");
@@ -1062,7 +1121,8 @@
       if (vd.videoWidth > 0 && !vd.error) { clearInterval(timer); return; }
       if (vd.error || tries > 10) {
         clearInterval(timer);
-        jumpTo(list, i + 1);
+        /* 续试下一条也要带上这一代，否则换片后这条重试会把浮层盖到新片上 */
+        jumpTo(list, i + 1, gen);
       }
     }, 900);
   }
@@ -1077,9 +1137,12 @@
     if (autoScanKey === STATE.mediaKey) return;
     if (STATE.hd && STATE.hd.status === "loading") return;
     if (autoScanTimer) return;
+    var gen = GEN, key = STATE.mediaKey;
     autoScanTimer = setTimeout(function () {
       autoScanTimer = 0;
+      if (gen !== GEN) return; /* 这 2.5 秒里已经换片了 */
       if (!CFG.hd || !STATE.captured) return;
+      if (key !== STATE.mediaKey) return;
       var names = hdCandidates();
       if (!names.length) return;
       if (autoScanKey === STATE.mediaKey) return;
@@ -1087,6 +1150,7 @@
       STATE.hd = STATE.hd || {};
       STATE.hd.silent = 1;
       STATE.hd.ask = 1;
+      STATE.hd.gen = GEN;
       hdSearch();
     }, 2500);
   }
@@ -1100,7 +1164,10 @@
     var autoKeep = (STATE.hd && STATE.hd.auto) || 0;
     var silentKeep = (STATE.hd && STATE.hd.silent) || 0;
     var askKeep = (STATE.hd && STATE.hd.ask) || 0;
-    STATE.hd = { status: "loading", name: name, names: names, ep: epKey, list: [], best: null, diag: [], auto: autoKeep, silent: silentKeep, ask: askKeep };
+    /* 这一次搜索属于哪一代：回调回来时若用户已经换片，整批结果直接丢弃 */
+    var gen = GEN;
+    var myKey = STATE.mediaKey;
+    STATE.hd = { status: "loading", name: name, names: names, ep: epKey, list: [], best: null, diag: [], auto: autoKeep, silent: silentKeep, ask: askKeep, gen: gen };
     hdRefresh();
 
     var jobs = [];
@@ -1120,6 +1187,14 @@
     });
 
     Promise.all(jobs).then(function () {
+      if (gen !== GEN) {
+        console.log("[kubb] 已换片，丢弃上一轮的搜索结果");
+        /* 别让面板永远停在「搜索中…」 */
+        if (STATE.hd && STATE.hd.gen === gen) STATE.hd.status = "idle";
+        try { hdRefresh(); } catch (e) {}
+        return;
+      }
+      if (myKey && STATE.mediaKey && myKey !== STATE.mediaKey) return;
       var all = [];
       HD_SOURCES.forEach(function (src) {
         var matched = 0;
@@ -1157,6 +1232,7 @@
       var inflight = 0;
       var finished = 0;
       var pump = function () {
+        if (gen !== GEN) return;
         /* 只探前 12 条时 finished 永远追不上 uniq.length（15 条就会卡在 ok 状态不出结果），
            真正的完成条件是「没有在飞 + 已无待探」，两个都要判。 */
         if (inflight === 0 && (finished >= uniq.length || idx >= uniq.length || idx > 12)) {
@@ -1183,11 +1259,12 @@
           /* 只认高于 576P 的源（站内最高就是 576P，等于或更低没意义）。
              很多源 master 只写 NAME="HD" 没有 RESOLUTION，先解一次 SPS 拿真实宽高。
              模式二选一：auto=1 直接跳；否则弹底部提示条问用户。 */
+          if (gen !== GEN) return;
           if (STATE.hd.auto || STATE.hd.ask) {
             var wasAuto = !!STATE.hd.auto;
             STATE.hd.auto = 0;
             STATE.hd.ask = 0;
-            pickAbove576(uniq, wasAuto);
+            pickAbove576(uniq, wasAuto, gen);
           }
           return;
         }
@@ -1465,11 +1542,13 @@
   /* ---------------- 选到没有地址的清晰度 → 自动跑「1080P 直连」 ----------------
      站内 2160 / 1080 档的 clarity[].path 恒为 null，用户一点就卡在「正在切换清晰度」。
      以前是被动切回 576P（等于白点），现在直接把外部同名源搜起来，谁高于 576P 就起播谁。 */
-  var QUAL = { last: 0, busy: false };
+  var QUAL = { last: 0, busy: false, noBetterKey: "", lastHeal: 0 };
 
   /* 档位标签（"超清"/"蓝光1080P"/"720P"）→ 这个档有没有真实地址 */
   function tierHasPath(label) {
     var s = String(label || "");
+    /* 「4K (客户端)」只有 1 位数字，服务端不下发地址，点了只会弹客户端提示 */
+    if (/4K|客户端/i.test(s)) return false;
     var d = (s.match(/\d{3,4}/) || [])[0] || "";
     if (!d) return true;
     for (var i = 0; i < STATE.clarity.length; i++) {
@@ -1483,6 +1562,9 @@
     var now = Date.now();
     /* 浮层已经开着 = 已经跳到外部源了，这时候再点站内档位不该再触发一轮搜索 */
     if (overlayOpen()) return true;
+    /* 这一集已经搜过、而且确实没有更高的源：再点档位只做站内回退，不再起搜索，
+       否则每点一次都重跑一遍并再喊一次「该档位没有地址」*/
+    if (QUAL.noBetterKey && QUAL.noBetterKey === STATE.mediaKey) return false;
     if (QUAL.busy || now - QUAL.last < 15000) return false;
     if (STATE.hd && STATE.hd.status === "loading") return false;
     QUAL.busy = true;
@@ -1490,6 +1572,7 @@
     STATE.hd = STATE.hd || {};
     STATE.hd.auto = 1;
     STATE.hd.silent = 0;
+    STATE.hd.gen = GEN;
     toast(why + " → 自动搜同名高清源…");
     hdSearch();
     setTimeout(function () { QUAL.busy = false; }, 3000);
@@ -1510,10 +1593,13 @@
       if (n.__kvTier) continue;
       n.__kvTier = 1;
       (function (node) {
-        node.addEventListener("click", function () {
+        node.addEventListener("click", function (ev) {
           if (overlayOpen()) return;
+          /* 4K 在 document 捕获阶段已经处理过，这里只兜底（事件被吃掉时不会走到） */
+          if (ev && ev.__kvHandled) return;
           var t = String(node.textContent || "").replace(/\s+/g, " ").trim();
           if (!t || t.length > 16) return;
+          if (isClientTier(t)) return; /* 「4K (客户端)」只弹客户端提示，不搜外部源 */
           if (!/(\d{3,4}\s*P|4K|超清|蓝光|标清|高清)/i.test(t)) return;
           if (tierHasPath(t)) return;
           auto1080("「" + t.slice(0, 12) + "」这一档没有地址");
@@ -1537,7 +1623,56 @@
           var t = String(el.textContent || "").replace(/\s+/g, " ").trim();
           /* 站点菜单项形如「蓝光1080P」「高清720P」「4K (客户端)」，只认短文本 + 落在档位容器里的节点 */
           var looksTier = t.length <= 16 && /(\d{3,4}\s*P|4K|超清|蓝光|标清|高清)/i.test(t);
-          if (kids <= 1 && looksTier && inMenu && !tierHasPath(t)) {
+          /* 「4K (客户端)」：站点一点就弹「4K清晰度需要下载客户端播放」。
+             document 捕获阶段比 Angular 挂在该节点上的监听更早，先在这里掐掉事件，
+             站点那句提示就永远不会出现，改成我们自己的「找同名高清源」。 */
+          if (kids <= 3 && looksTier && inMenu && isClientTier(t)) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+            /* 站点偶尔还是会用自己的动画层弹提示，这里顺手把那一层收掉 */
+            setTimeout(function () {
+              try {
+                var all = document.querySelectorAll("div");
+                for (var k = 0; k < all.length; k++) {
+                  var e2 = all[k];
+                  if (e2.children.length > 3) continue;
+                  if (!/需要下载客户端|请使用客户端|客户端播放/.test(e2.textContent || "")) continue;
+                  e2.style.display = "none";
+                }
+              } catch (e) {}
+            }, 60);
+            if (overlayOpen()) return;
+            if (QUAL.noBetterKey && QUAL.noBetterKey === STATE.mediaKey) { toast("4K 是客户端专供，站内最高只有 576P"); return; }
+            if (!auto1080("4K 只有客户端有")) toast("4K 是客户端专供，站内最高只有 576P");
+            else toast("4K 是客户端专供，已改为找同名高清源");
+            return;
+          }
+          /* 没有地址的档位（1080P/4K 之类）：站点自己的处理会弹「该档位没有地址，已切回 xxx」，
+             还会把当前集倒回去，点几次就反复跳几次。在捕获阶段先吃掉这次点击，
+             由我们自己去搜同名高清源，站点的提示与回退都不会再出现。 */
+          if (kids <= 3 && looksTier && inMenu && !tierHasPath(t)) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+            setTimeout(function () {
+              try {
+                var all = document.querySelectorAll("div,span");
+                for (var k = 0; k < all.length; k++) {
+                  var e3 = all[k];
+                  if (e3.children.length > 3) continue;
+                  if (!/该档位没有地址|没有播[放]?地址|已切回/.test(e3.textContent || "")) continue;
+                  e3.style.display = "none";
+                }
+              } catch (e) {}
+            }, 60);
+            if (overlayOpen()) return;
+            /* 这一集已经确认搜过、没有更高的源：别再重跑搜索，但也不能让按钮像死了一样，
+               给一句安静的回执（toast 有 4 秒去重，连点不会刷屏）。 */
+            if (QUAL.noBetterKey && QUAL.noBetterKey === STATE.mediaKey) {
+              toast("这一档没有地址，同名源里也没有更高的，留在 " + ((STATE.tiers[0] && STATE.tiers[0].label) || "可播档"));
+              return;
+            }
             auto1080("「" + t.slice(0, 12) + "」这一档没有地址");
             return;
           }
@@ -1557,14 +1692,22 @@
   function resetTier() {
     var nodes;
     try { nodes = document.querySelectorAll(TIER_SEL); } catch (e) { return false; }
+    /* 优先点回服务端真实下发的那一档（STATE.tiers[0] 就是最高可播档），
+       菜单顺序里第一个 4K 是客户端专供，按顺序点会弹「请用客户端」。 */
+    var want = String((STATE.tiers[0] && STATE.tiers[0].label) || "");
+    var wantNum = (want.match(/\d{3,4}/) || [])[0] || "";
+    var pick = null;
     for (var i = 0; i < nodes.length; i++) {
       var t = String(nodes[i].textContent || "").replace(/\s+/g, " ").trim();
       if (!t || t.length > 16) continue;
-      if (!/(\d{3,4}\s*P|4K|超清|蓝光|标清|高清)/i.test(t)) continue;
+      if (isClientTier(t)) continue;
+      if (!/(\d{3,4}\s*P|超清|蓝光|标清|高清)/i.test(t)) continue;
       if (!tierHasPath(t)) continue;
-      try { nodes[i].click(); return true; } catch (e) {}
+      if (wantNum && t.indexOf(wantNum) >= 0) { pick = nodes[i]; break; }
+      if (!pick) pick = nodes[i];
     }
-    return false;
+    if (!pick) return false;
+    try { pick.click(); return true; } catch (e) { return false; }
   }
 
   function selfHealSwitch() {
@@ -1581,15 +1724,16 @@
       if (!switchStuckSince) switchStuckSince = now;
       if (now - switchStuckSince > 1500) {
         switchStuckSince = 0;
-        if (!auto1080("该档位没有地址")) {
-          /* 搜不到外部源就退回站内真实可播档：先点菜单，点不动才盖浮层 */
-          if (resetTier()) {
-            toast("该档位没有地址，已切回 " + (STATE.tiers[0] ? STATE.tiers[0].label : "可用档"));
-          } else if (STATE.stream) {
-            toast("该档位没有地址，已切回 " + (STATE.tiers[0] ? STATE.tiers[0].label : "可用档"));
-            openPlayer(STATE.stream, "hls");
-          }
-        }
+        /* 每次卡档只处理一次：先问外部源，问不到就回站内可播档。
+           两条路都有 15 秒节流，避免「点一下档位 → 每隔两秒又跳一遍」。 */
+        if (auto1080("该档位没有地址")) return;
+        if (now - QUAL.lastHeal < 6000) return;
+        QUAL.lastHeal = now;
+        var back = STATE.tiers[0] ? STATE.tiers[0].label : "可用档";
+        /* 这一集已经确认没有更高的源：只安静地退回可播档，不再每点一次喊一遍 */
+        var quiet = QUAL.noBetterKey && QUAL.noBetterKey === STATE.mediaKey;
+        if (resetTier()) { if (!quiet) toast("「该档位没有地址」已切回 " + back); }
+        else if (STATE.stream) { if (!quiet) toast("「该档位没有地址」已切回 " + back); openPlayer(STATE.stream, "hls"); }
       }
     } else {
       switchStuckSince = 0;
@@ -1623,6 +1767,8 @@
     hdAuto: function () { STATE.hd = STATE.hd || {}; STATE.hd.auto = 1; STATE.hd.list = []; hdSearch(); },
     hdSearch: hdSearch,
     openHD: openHD,
+    gen: function () { return GEN; },
+    bumpGen: bumpGen,
     hdProbe: hdProbe,
     hdCleanTitle: hdCleanTitle,
     reset: function () {
@@ -1640,6 +1786,30 @@
   } else {
     render();
   }
+  /* ---------------- SPA 路由/换集看守 ----------------
+     酷播是单页应用：点下一集时 URL 和片源都会变，但脚本不会重新注入。
+     不在这里复位的话，上一部的后台搜索回来会把浮层盖到新片上。 */
+  var lastHref = location.href;
+
+  function watchRoute() {
+    setInterval(function () {
+      if (location.href === lastHref) return;
+      lastHref = location.href;
+      STATE.clarity = [];
+      STATE.tiers = [];
+      STATE.stream = "";
+      STATE.mediaKey = "";
+      STATE.captured = false;
+      STATE.ep = "";
+      STATE.title = "";
+      STATE.hd = { status: "idle", name: "", names: [], list: [], best: null, diag: [] };
+      bumpGen("路由变化");
+      try { hideBar(); } catch (e) {}
+      try { if (askTimer) { clearTimeout(askTimer); askTimer = 0; } } catch (e) {}
+    }, 800);
+  }
+  watchRoute();
+
   setInterval(function () {
     if (!box || !box.isConnected) render();
     sweepAds();
