@@ -16,7 +16,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "1.3.0";
+  var VERSION = "1.4.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -52,10 +52,27 @@
     for (i = 0; i < FLAGS_ON.length; i++) if (d[FLAGS_ON[i]] !== true) { d[FLAGS_ON[i]] = true; n++; }
     return n;
   }
+  function getPinia() {
+    var app = document.querySelector("#app");
+    var vm = app && app.__vue_app__;
+    var cfg = vm && vm.config;
+    var gp = cfg && cfg.globalProperties;
+    return (gp && gp.$pinia) || null;
+  }
   function patchStore(p) {
-    var st = p && p._s ? p._s.get("user") : null;
+    var pinia = p || getPinia();
+    var st = pinia && pinia._s ? pinia._s.get("user") : null;
     if (!st) return 0;
-    return patchFlags(st.indexData);
+    if (!st.__ovLogout && typeof st.LoginOut === "function") {
+      st.__ovLogout = st.LoginOut;
+      st.LoginOut = function () { return false; };
+    }
+    var n = patchFlags(st.indexData);
+    if (!st.userInfo || !st.userInfo.userId) {
+      st.userInfo = { userId: 1, userName: "vip", groupId: 3, userPortrait: "" };
+      n++;
+    }
+    return n;
   }
 
   function enforceSpeed() {
@@ -125,7 +142,12 @@
       if (cfg.ultra && Array.isArray(u.vip_urls) && u.vip_urls.length && u.vip_urls[0] && u.vip_urls[0].url) {
         var hi = u.url;
         var uh = u.vip_urls[0].url;
-        if (hi && hi !== uh) { u.url = uh; u.vip_urls[0].url = hi; HITS.ultra++; }
+        if (hi && hi !== uh) {
+          u.url = uh;
+          u.vip_urls[0].url = uh;
+          u.vip_urls.push({ title: "高清", url: hi, vip: false });
+          HITS.ultra++;
+        }
       }
       if (cfg.episode && !u.url && parts) {
         var rebuilt = null;
@@ -171,6 +193,11 @@
         }
       }
       if (!best && arr.length) { best = arr[0]; }
+      if (best) {
+        var hasStd = false;
+        for (i = 0; i < arr.length; i++) if (arr[i] && arr[i].type === 0) hasStd = true;
+        if (!hasStd) { arr.push({ type: 0, title: "标清", hls: best.hls, flv: best.flv || "", key: best.key || "", decode: best.decode || "", etype: best.etype || "", streamId: best.streamId || "", vip: false }); n++; }
+      }
       for (i = 0; i < arr.length; i++) {
         u = arr[i];
         if (!u) continue;
@@ -336,3 +363,4 @@
   setInterval(function () { try { patchStore(); } catch (e) {} }, 1500);
   setInterval(function () { try { panel(); } catch (e) {} }, 2000);
 })();
+
