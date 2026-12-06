@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    olevod-vip
-// @version      1.4.0
+// @version      1.4.1
 // @description  倍速 / 超清 / VIP 剧集 / 直播 解锁（本地改写响应，不改服务器数据）
 // @match        https://www.olevod.com/*
 // @match        https://olevod.com/*
@@ -16,12 +16,12 @@
 
 (function () {
   "use strict";
-  var VERSION = "1.4.0";
+  var VERSION = "1.4.1";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
   var DEFAULTS = { speed: true, ultra: true, episode: true, live: true, panel: true };
-  var HITS = { detail: 0, index: 0, ultra: 0, locked: 0, rebuilt: 0, live: 0 };
+  var HITS = { detail: 0, index: 0, ultra: 0, locked: 0, rebuilt: 0, live: 0, hook: 0 };
   var HOOKED = { xhr: false, fetch: false };
   var FLAGS_OFF = ["auth_vod", "auth_live", "auth_tv", "auth_tv_record", "auth_live_record", "auth_overseas", "live_live", "live_live_damaku", "live_record_comment"];
   var FLAGS_ON = ["vip_seek", "vod_vip_download"];
@@ -244,28 +244,55 @@
 
   function hookXHR() {
     if (HOOKED.xhr || !window.XMLHttpRequest) return;
-    var proto = XMLHttpRequest.prototype;
+    var proto = window.XMLHttpRequest.prototype;
     var oOpen = proto.open;
     var oSend = proto.send;
+    var dText = null;
+    var dResp = null;
+    try { dText = Object.getOwnPropertyDescriptor(proto, "responseText"); } catch (e) { dText = null; }
+    try { dResp = Object.getOwnPropertyDescriptor(proto, "response"); } catch (e) { dResp = null; }
+    var readText = dText && dText.get ? dText.get : function () { return ""; };
+    var readResp = dResp && dResp.get ? dResp.get : function () { return null; };
+    function shield(xhr) {
+      if (xhr.__ovShield) return;
+      xhr.__ovShield = true;
+      var cached = null;
+      var done = false;
+      function compute() {
+        if (done) return cached;
+        if (xhr.readyState !== 4) return null;
+        done = true;
+        var out = null;
+        try {
+          var raw = readText.call(xhr);
+          if (typeof raw === "string" && raw.length) {
+            out = rewrite(raw, xhr.__ovUrl);
+            if (out !== raw) HITS.hook++;
+            else out = null;
+          }
+        } catch (e) { out = null; }
+        cached = out;
+        return out;
+      }
+      try {
+        Object.defineProperty(xhr, "responseText", {
+          configurable: true,
+          get: function () { var out = compute(); return out === null ? readText.call(xhr) : out; }
+        });
+      } catch (e) {}
+      try {
+        Object.defineProperty(xhr, "response", {
+          configurable: true,
+          get: function () { var out = compute(); return out === null ? readResp.call(xhr) : out; }
+        });
+      } catch (e) {}
+    }
     proto.open = function (m, u) {
       this.__ovUrl = String(u || "");
       return oOpen.apply(this, arguments);
     };
     proto.send = function () {
-      var xhr = this;
-      if (isTarget(xhr.__ovUrl)) {
-        xhr.addEventListener("readystatechange", function () {
-          if (xhr.readyState !== 4) return;
-          try {
-            var raw = xhr.responseText;
-            var out = rewrite(raw, xhr.__ovUrl);
-            if (out !== raw) {
-              Object.defineProperty(xhr, "responseText", { get: function () { return out; }, configurable: true });
-              Object.defineProperty(xhr, "response", { get: function () { return out; }, configurable: true });
-            }
-          } catch (e) {}
-        }, true);
-      }
+      if (isTarget(this.__ovUrl)) shield(this);
       return oSend.apply(this, arguments);
     };
     HOOKED.xhr = true;
@@ -348,7 +375,7 @@
     if (!PANEL) PANEL = buildPanel();
     if (!PANEL.parentNode) document.body.appendChild(PANEL);
     var st = document.getElementById("ov-stats");
-    if (st) st.textContent = "超清 " + HITS.ultra + " · 重建 " + HITS.rebuilt + " · 直播 " + HITS.live;
+    if (st) st.textContent = "拦截 " + HITS.hook + " · 超清 " + HITS.ultra + " · 重建 " + HITS.rebuilt + " · 直播 " + HITS.live;
   }
   function boot() {
     try { hookFetch(); hookXHR(); } catch (e) {}
