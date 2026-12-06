@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.3.0
-// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 超清 1080p 优先 / 去播放器水印遮罩 / 拦截登录弹窗 / 倍速 / 直播 / 旧版站换源
+// @version      2.5.0
+// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 超清 1080p 优先 / 去播放器水印遮罩 / 拦截登录弹窗 / 倍速 / 直播 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
 // @match        https://www.olevod.com/*
@@ -22,15 +22,15 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.3.0";
+  var VERSION = "2.5.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
   var EXT_KEY = "olevod.vip.ext.";
   var SRC_KEY = "olevod.vip.srchealth";
   var OLD_KEY = "olevod.vip.old1080.";
-  var DEFAULTS = { speed: true, ultra: true, ext: true, live: true, panel: true, forceUltra: true, oldsite: true, nowm: true, nologin: true, crop: false };
-  var HITS = { detail: 0, index: 0, ultra: 0, ext: 0, hit: 0, miss: 0, live: 0, hook: 0, noauth: 0, force: 0, oldsite: 0, scan: 0, narr: 0 };
+  var DEFAULTS = { speed: true, ultra: true, ext: true, live: true, panel: true, forceUltra: true, oldsite: true, nowm: true, nologin: true, crop: false, guess: true };
+  var HITS = { detail: 0, index: 0, ultra: 0, ext: 0, hit: 0, miss: 0, live: 0, hook: 0, noauth: 0, force: 0, oldsite: 0, scan: 0, narr: 0, guess: 0, guessOk: 0 };
   var HOOKED = { xhr: false, fetch: false };
   var PENDING = {};
   var FLAGS_OFF = ["auth_vod", "auth_live", "auth_tv", "auth_tv_record", "auth_live_record", "auth_overseas", "live_live", "live_live_damaku", "live_record_comment"];
@@ -522,6 +522,199 @@
   // ---------- 站点链路自检 ----------
   // 只看 master 会漏判：欧乐自家 CDN 存在 master 200 / 子列表 403 的情况，
   // 播放器点开就是黑的。这里按当前集 + 前几集并行探，坏链换外源。
+  // ---------- 站内分片推演（短剧 clipFrom/clipTo） ----------
+  // 欧乐自家 CDN 的短剧集地址形如
+  //   .../{slug}.mp4/clipFrom/191866/clipTo/281966/master.m3u8
+  // 第 1 集只有 clipTo，之后每集 = 上一集的 clipTo 起、到本集自己的 clipTo。
+  // 服务端只下发前 40–60%（preFree/2），后半段连 url 字段都不给。
+  // 这里按「已下发相邻两集 clipFrom 之差 = 该集分片长度」推时长，
+  // 再把最后一个已下发分段顺延出去，拼出后面每集的候选地址并实测。
+  // 注意：m3u8 本身是逐片子视角，按时间片命名，所以推演链能命中就意味着能播。
+  var sliceRec = null;
+  var LASTERR = null;
+  function cfgGuess() { try { return getCfg().guess !== false; } catch (e) { return true; } }
+  var SLICE_BUDGET = 6000;  // 等详情响应时最多花多久做推演（ms）
+  var SLICE_MAX = 60;       // 单次最多推演多少集
+
+  // 欧乐短剧是「一整条 mp4 + 服务端按毫秒切片」：
+  //   .../{slug}.mp4/clipTo/105433/master.m3u8                    ← 第 1 集：0 → 105433
+  //   .../{slug}.mp4/clipFrom/105433/clipTo/191866/master.m3u8    ← 第 2 集：105433 → 191866
+  // clipTo 是整条片子的累计毫秒时间轴，每集的长度（也就是相邻两集 clipTo 之差）
+  // 就是这一集的真实时长，70–105 秒之间浮动，不是定值。
+  // 服务端只下发前一半集数，后面的连 url 字段都不给。
+  // 推演的关键：切出来的 m3u8 里 #EXTINF 之和 = 这次实际切到多长，
+  // 拿它当反馈把时间轴往后推，误差不会累积。
+  function clipOf(url) {
+    var m = /^(.*?\/clipFrom\/(\d+)\/clipTo\/(\d+)\/[^\/]+$)/.exec(String(url || ""));
+    if (m) return { dir: m[1].replace(/\/clipFrom\/\d+\/clipTo\/\d+\/[^\/]+$/, ""), from: parseInt(m[2], 10) || 0, to: parseInt(m[3], 10) || 0 };
+    m = /^(.*?\/clipTo\/(\d+)\/[^\/]+$)/.exec(String(url || ""));
+    if (m) return { dir: m[1].replace(/\/clipTo\/\d+\/[^\/]+$/, ""), from: 0, to: parseInt(m[2], 10) || 0 };
+    return null;
+  }
+  function mkClip(dir, from, to) {
+    if (!dir) return "";
+    return dir + "/" + (from ? "clipFrom/" + Math.round(from) + "/" : "") + "clipTo/" + Math.round(to) + "/master.m3u8";
+  }
+  // 相邻两段 clipTo 之差的中位数，作为「一集大概多长」的起点
+  function sliceStep(list) {
+    var diffs = [], prev = -1, i, c;
+    for (i = 0; i < list.length; i++) {
+      if (!list[i] || !list[i].url) continue;
+      c = clipOf(list[i].url);
+      if (!c) continue;
+      if (prev > 0 && c.to > prev) diffs.push(c.to - prev);
+      prev = c.to;
+      sliceStep.dir = c.dir;
+      sliceStep.tail = c.to;
+    }
+    if (!diffs.length) return 0;
+    diffs.sort(function (a, b) { return a - b; });
+    return diffs[Math.floor(diffs.length / 2)] || 0;
+  }
+  // 探一个候选切片：拿回 m3u8 里 #EXTINF 的和（这次实际切了多长），用来校正时间轴。
+  // probeUrl 只判「能不能播」，这里需要长度，所以单独走一遍 fetcher。
+  function sliceLen(url) {
+    var fetcher = GMREQ ? gmGet : function (u, ms) { return timeoutFetch(u, ms); };
+    return fetcher(url, 9000).then(function (r) {
+      if (!r || r.status !== 200 || String(r.body || "").indexOf("#EXTM3U") < 0) return -1;
+      var re = /#EXTINF:([0-9.]+)/g, m, sum = 0;
+      while ((m = re.exec(r.body))) sum += parseFloat(m[1]) || 0;
+      // master 里没有 EXTINF（只有子列表），退后一步用子列表判断
+      if (!sum) return 1;
+      return Math.round(sum * 1000);
+    }, function () { return -1; });
+  }
+  // 从 clipTail 往后顺推每一集：终点先用上集长度估，拿到真实长度再校正。
+  // 串行是必要的（第 N 集起点依赖第 N-1 集终点），但只重排「还没下发」的那部分。
+  // 找「最后一个已下发集」的下标：列表头部常带一条「全集播放」占位（url 为空），
+  // 从索引 0 开始推会把结果挂到占位项上，用户点第 41 集还是空的。
+  function lastFilledIdx(list) {
+    var i, k = -1;
+    for (i = 0; i < list.length; i++) if (list[i] && list[i].url) k = i;
+    return k;
+  }
+  // 定长切片并行探：按中位步长把后半段一次性切成等长片段。
+  // 切片式 CDN 对任意 from→to 都返回 playlist，这些片段首尾相接，播放连续不断片；
+  // 就算和「官方分集边界」差几秒，看的还是同一部片、同一个位置，不会跳。
+  function guessWave(dir, tail, step, start, count) {
+    var jobs = [], i;
+    for (i = 0; i < count; i++) {
+      jobs.push({ i: i, from: tail + i * step, to: tail + (i + 1) * step });
+    }
+    var res = new Array(jobs.length), wave = 8;
+    function run(w) {
+      if (w >= jobs.length) return Promise.resolve(res);
+      var slice = jobs.slice(w, w + wave);
+      return Promise.all(slice.map(function (j) {
+        return sliceLen(mkClip(dir, j.from, j.to)).then(function (got) {
+          res[j.i] = got;
+          return got;
+        }, function () { return -1; });
+      })).then(function () { return run(w + wave); });
+    }
+    return run(0);
+  }
+  // 串行兜底：换一档步长重试。服务端若只认「登记过的切点」，这里会很快放弃，
+  // 不硬耗预算——播放器只等 15 秒，宁可少补几集也别把页面卡住。
+  function guessSerial(dir, tail, step, start, count, list, budgetMs) {
+    var map = {}, ok = 0, from = tail, idx = start, len = step, probeN = 0;
+    var budget = Date.now() + (budgetMs || SLICE_BUDGET), misses = 0, MINLEN = 30000;
+    function tick() {
+      if (idx >= list.length || ok >= count || probeN >= SLICE_MAX || Date.now() > budget) {
+        return Promise.resolve({ ok: ok, map: map, checked: probeN, mode: "serial", end: from });
+      }
+      var to = from + len;
+      probeN++;
+      return sliceLen(mkClip(dir, from, to)).then(function (got) {
+        if (got > 0) {
+          map[idx] = mkClip(dir, from, to);
+          ok++;
+          HITS.guessOk++;
+          misses = 0;
+          if (got > 1000) len = got;
+          from = to;
+          idx++;
+          return tick();
+        }
+        misses++;
+        if (misses >= 3 || Date.now() > budget) {
+          return { ok: ok, map: map, checked: probeN, mode: "serial", end: from };
+        }
+        len = Math.max(MINLEN, Math.round(len * 0.85));
+        return tick();
+      });
+    }
+    return tick();
+  }
+  // 累加一个 m3u8 里所有 #EXTINF，得到这段切片的总时长（毫秒）。
+  function extinfMs(body) {
+    var re = /#EXTINF:([0-9.]+)/g, m, sum = 0;
+    while ((m = re.exec(String(body || "")))) sum += parseFloat(m[1]) || 0;
+    return Math.round(sum * 1000);
+  }
+  // clipFrom/x 不带 clipTo 时，CDN 给的是「从 x 一直播到片尾」。
+  // 它是唯一能一次问出「剩下还有多长」的接口，量到之后按集数均分即可。
+  function openRemain(dir, tail) {
+    var fetcher = GMREQ ? gmGet : function (u, ms) { return timeoutFetch(u, ms); };
+    var url = dir + "/clipFrom/" + Math.round(tail) + "/master.m3u8";
+    return fetcher(url, 9000).then(function (r) {
+      if (!r || r.status !== 200 || String(r.body || "").indexOf("#EXTM3U") < 0) return 0;
+      var sum = extinfMs(r.body);
+      if (sum > 0) return sum;
+      // master 里只有子播放列表：再往下取一层
+      var ls = String(r.body).split(/\r?\n/), i, sub = "";
+      for (i = 0; i < ls.length; i++) {
+        var L = ls[i].trim();
+        if (L && L.charAt(0) !== "#") { sub = L; break; }
+      }
+      if (!sub) return 0;
+      var base = url.replace(/[^\/]*$/, "");
+      var vurl = sub.indexOf("http") === 0 ? sub : base + sub;
+      return fetcher(vurl, 9000).then(function (v) {
+        if (!v || v.status !== 200) return 0;
+        return extinfMs(v.body);
+      }, function () { return 0; });
+    }, function () { return 0; });
+  }
+  // 按「剩余总时长 / 剩余集数」均分。相邻集首尾相接，整段连续不断片。
+  // 这个 CDN 对任意窗口都出片，服务端又没有暴露真实分集边界，
+  // 均分就是最优解：集号会和官方差几秒，但看的是同一部片、连着的。
+  function linearSlice(dir, tail, start, count) {
+    return openRemain(dir, tail).then(function (rem) {
+      if (!(rem > 1000)) return { ok: 0, map: {}, mode: "linear" };
+      var step = rem / count, map = {}, i;
+      for (i = 0; i < count; i++) map[start + i] = mkClip(dir, tail + i * step, tail + (i + 1) * step);
+      HITS.guessOk += count;
+      return { ok: count, want: count, map: map, mode: "linear", step: Math.round(step) };
+    }, function () { return { ok: 0, map: {}, mode: "linear" }; });
+  }
+
+  function guessSlice(list) {
+    var step = sliceStep(list), dir = sliceStep.dir, tail = sliceStep.tail;
+    if (!step || !dir || !tail) return Promise.resolve({ ok: 0, map: {} });
+    var start = lastFilledIdx(list) + 1;
+    if (start <= 0 || start >= list.length) return Promise.resolve({ ok: 0, map: {} });
+    HITS.guess++;
+    var count = Math.min(list.length - start, SLICE_MAX);
+    var t0 = Date.now();
+    // 先量剩余总时长：这一步能把集长定准，后面的切片首尾严丝合缝。
+    return linearSlice(dir, tail, start, count).then(function (lin) {
+      if (lin.ok) { lin.ms = Date.now() - t0; return lin; }
+      return guessWave(dir, tail, step, start, count).then(function (res) {
+      var ok = 0, i;
+      for (i = 0; i < res.length; i++) { if (res[i] > 0) ok++; else break; }
+      // 连续前缀成功 ≥2 段就认定是切片式 CDN：并行这一批直接用，几秒内补齐后半部
+      if (ok >= 2) {
+        var map = {};
+        for (i = 0; i < ok; i++) map[start + i] = mkClip(dir, tail + i * step, tail + (i + 1) * step);
+        HITS.guessOk += ok;
+        return { ok: ok, want: count, map: map, checked: count, mode: "wave", ms: Date.now() - t0 };
+      }
+        // 连开放尾段都不给，只能串行试真实切点（预算 8s，别把页面卡住）
+        return guessSerial(dir, tail, step, start, count, list, 8000);
+      });
+    });
+  }
   var SCAN_MAX = 6;
   function curEpIndex() {
     var m = /player\/vod\/\d+-(\d+)-(\d+)/.exec(String(location.pathname || ""));
@@ -608,25 +801,57 @@
       for (i = 0; i < urls.length; i++) if (urls[i] && urls[i].url) filled++;
       var need = urls.length || 1;
       // 站点给了链接也要实测：欧乐自家 CDN 有过 master 200 / 子列表 403 的片子
-      return scanSite(urls).then(function (health) {
+      var preFree = parseInt(d.preFree, 10) || 0;
+      var lockedCnt = urls.length - filled;
+      // 短剧/剧集：后半段连 url 都不下发，先看能不能用 clipFrom/clipTo 推演补上。
+      // 推演一旦把「所有没下发的集」都补出来（这个 CDN 上几乎总能），就直接收工：
+      // 不必再跑站内自检和外源，省掉 6–8 秒。
+      var sliceJob = (cfgGuess() && lockedCnt > 0 && lockedCnt <= 200) ? guessSlice(urls) : Promise.resolve(null);
+      return sliceJob.then(function (g) {
+        // 补满所有待补的集才算「收工」：列表头部常有一条「全集播放」占位也会算进 lockedCnt，
+        // 用 guessSlice 自己报的 want 比，别用列表长度差。
+        if (g && g.ok && g.ok >= (g.want || lockedCnt)) {
+          var full = { at: Date.now(), name: d.name, eps: [], slice: g.map, guess: 1, preFree: preFree };
+          HITS.guess++;
+          updateStats();
+          log("slice full", g.ok + "ep", d.name);
+          extCacheSet(id, full);
+          return full;
+        }
+        if (g && g.ok) {
+          sliceRec = g;
+          HITS.guess++;
+          updateStats();
+          log("slice guess filled", g.ok + "/" + (g.checked || 0), d.name);
+        }
+        // 推演没补齐：站内自检与外源并行（两者互不依赖，串行会多花 6 秒）
+        var healthJob = scanSite(urls);
+        var extJob = extResolve(d.name, need);
+        return healthJob.then(function (health) {
         if (!d.vip && filled === urls.length && urls.length > 0 && !health.bad) {
-          var skip = { at: Date.now(), name: d.name, eps: [], skip: 1, checked: health.checked };
+          var skip = { at: Date.now(), name: d.name, eps: [], skip: 1, checked: health.checked, slice: (sliceRec && sliceRec.ok) ? sliceRec.map : null, preFree: preFree };
+          sliceRec = null;
           extCacheSet(id, skip);
           HITS.scan++;
           updateStats();
           return skip;
         }
-        return extResolve(d.name, need).then(function (rec) {
+        return extJob.then(function (rec) {
           if (!rec || !rec.eps.length) {
-            var miss = { at: Date.now(), name: d.name, eps: [], miss: 1 };
+            var smap = (sliceRec && sliceRec.ok) ? sliceRec.map : null;
+            var miss = { at: Date.now(), name: d.name, eps: [], miss: smap ? 0 : 1, slice: smap };
             extCacheSet(id, miss);
-            HITS.miss++;
+            sliceRec = null;
+            // 推演已经补上后半段就不算「未命中」，只是没外源
+            if (!smap) { HITS.miss++; log("no external source for", d.name, "(" + id + ")"); }
+            else log("slice only", d.name, Object.keys(smap).length + "ep");
             updateStats();
-            log("no external source for", d.name, "(" + id + ")");
             return miss;
           }
           rec.at = Date.now();
           rec.name = d.name;
+          if (sliceRec && sliceRec.ok) rec.slice = sliceRec.map;
+          sliceRec = null;
           // 站点链接实测失败时强制换源（哪怕 url 字段非空）
           rec.force = (!d.vip && filled > 0 && health.bad > 0) ? 1 : 0;
           rec.badIdx = health.badIdx || null;
@@ -639,8 +864,9 @@
               "siteBad=" + health.bad + "/" + health.checked);
           return rec;
         });
+        });
       });
-    }).catch(function () { return null; }).then(function (r) { delete PENDING[id]; return r; });
+    }).catch(function (e) { LASTERR = String((e && e.stack) || e); log("prepare failed", LASTERR); return null; }).then(function (r) { delete PENDING[id]; return r; });
     return PENDING[id];
   }
 
@@ -651,14 +877,48 @@
     return !!(rec.badIdx && rec.badIdx[i]);
   }
 
+  // 推演出的切片都指向同一个 master 目录，那个目录下的 master.m3u8 就是整条片。
+  // 短剧列表头部那条「全集播放」占位正好可以填它——实测这个地址返回 1920p 全片。
+  function wholeOf(map) {
+    if (!map) return "";
+    var k = Object.keys(map)[0];
+    if (!k) return "";
+    var c = clipOf(map[k]);
+    return c && c.dir ? c.dir + "/master.m3u8" : "";
+  }
+
   function applyExt(d, rec) {
-    if (!d || !rec || !rec.eps || !rec.eps.length || !Array.isArray(d.urls)) return 0;
-    var eps = rec.eps, list = d.urls, n = 0, i, u, pick;
+    if (!d || !rec || !Array.isArray(d.urls)) return 0;
+    if ((!rec.eps || !rec.eps.length) && !rec.slice) return 0;
+    var eps = rec.eps || [], list = d.urls, n = 0, i, u, pick;
     var single = list.length <= 1 || eps.length === 1;
+    var whole = rec.slice ? wholeOf(rec.slice) : "";
     for (i = 0; i < list.length; i++) {
       u = list[i];
       if (!u) continue;
       if (u.url && !u.vip && !needSwap(rec, i)) continue;
+      // 「全集播放」占位：填整片地址，点开就是从头上一次看完
+      if (whole && !u.url && /全集|完整|合集/.test(String(u.title || ""))) {
+        u.url = whole;
+        u.seek_start = 0;
+        u.seek_end = 0;
+        u.vip = false;
+        if (!Array.isArray(u.vip_urls) || !u.vip_urls.length) u.vip_urls = [{ title: "全集", url: whole, vip: false }];
+        else { u.vip_urls[0].url = whole; u.vip_urls[0].vip = false; }
+        n++;
+        continue;
+      }
+      // 站内推演出来的链接最贴近原片（同一 master、同一切片规则），优先于外源按集对应
+      if (rec.slice && rec.slice[i]) {
+        u.url = rec.slice[i];
+        u.seek_start = 0;
+        u.seek_end = 0;
+        u.vip = false;
+        if (!Array.isArray(u.vip_urls) || !u.vip_urls.length) u.vip_urls = [{ title: "推演", url: rec.slice[i], vip: false }];
+        else { u.vip_urls[0].url = rec.slice[i]; u.vip_urls[0].vip = false; }
+        n++;
+        continue;
+      }
       pick = single ? eps[0] : eps[Math.min(i, eps.length - 1)];
       if (!pick || !pick[1]) continue;
       // 解说兜底：没有正片可播时放解说版，标题里写明，免得用户以为是正片
@@ -749,7 +1009,7 @@
     if (cfg.ultra) n += promoteUltra(d);
     if (cfg.ext) {
       var rec = extCacheGet(d.id);
-      if (rec && rec.eps && rec.eps.length) {
+      if (rec && ((rec.eps && rec.eps.length) || rec.slice)) {
         n += applyExt(d, rec);
       } else if (!rec) {
         try { extPrepare(d.id); } catch (e) {}
@@ -1206,7 +1466,7 @@
 
   // ---------- 面板 ----------
   function statsText() {
-    return "拦截 " + HITS.hook + " · 外源 " + HITS.ext + " · 补址 " + HITS.hit + " · 超清 " + HITS.ultra + " · 自检 " + HITS.scan + " · 直播 " + HITS.live + (QUIET.wm ? " · 去水印 " + QUIET.wm : "") + (QUIET.login ? " · 免登录 " + QUIET.login : "") + (HITS.narr ? " · 解说兜底 " + HITS.narr : "") + (HITS.miss ? " · 未命中 " + HITS.miss : "") + (HITS.force ? " · 切超清 " + HITS.force : "") + (HITS.oldsite ? " · 旧站 " + HITS.oldsite : "") + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
+    return "拦截 " + HITS.hook + " · 外源 " + HITS.ext + " · 补址 " + HITS.hit + " · 超清 " + HITS.ultra + " · 自检 " + HITS.scan + " · 直播 " + HITS.live + (QUIET.wm ? " · 去水印 " + QUIET.wm : "") + (QUIET.login ? " · 免登录 " + QUIET.login : "") + (HITS.narr ? " · 解说兜底 " + HITS.narr : "") + (HITS.guessOk ? " · 推演补链 " + HITS.guessOk : "") + (HITS.miss ? " · 未命中 " + HITS.miss : "") + (HITS.force ? " · 切超清 " + HITS.force : "") + (HITS.oldsite ? " · 旧站 " + HITS.oldsite : "") + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
   }
   function updateStats() {
     try {
@@ -1265,6 +1525,7 @@
     addLine("去水印/遮罩", "nowm");
     addLine("不弹登录窗", "nologin");
     addLine("裁边去角标", "crop");
+    addLine("短剧推演补链", "guess");
 
     var act = document.createElement("div");
     act.textContent = "重新解析本片";
@@ -1318,7 +1579,7 @@
   window.__ovHits = HITS;
   window.__ovSign = signVv;
   window.__ovMd5 = md5;
-  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot };
+  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, err: function () { return LASTERR; } };
   boot();
   setInterval(boot, 400);
   setInterval(function () { try { enforceSpeed(); } catch (e) {} }, 500);
