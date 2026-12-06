@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.2.0
-// @description  VIP 身份显示 + 全部会员权益：链路自检（master→子列表→分片）/ 坏链自动换外源 / 超清 1080p 优先 / 倍速 / 直播 / 旧版站换源
+// @version      2.3.0
+// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 超清 1080p 优先 / 去播放器水印遮罩 / 拦截登录弹窗 / 倍速 / 直播 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
 // @match        https://www.olevod.com/*
@@ -22,14 +22,14 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.2.0";
+  var VERSION = "2.3.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
   var EXT_KEY = "olevod.vip.ext.";
   var SRC_KEY = "olevod.vip.srchealth";
   var OLD_KEY = "olevod.vip.old1080.";
-  var DEFAULTS = { speed: true, ultra: true, ext: true, live: true, panel: true, forceUltra: true, oldsite: true };
+  var DEFAULTS = { speed: true, ultra: true, ext: true, live: true, panel: true, forceUltra: true, oldsite: true, nowm: true, nologin: true, crop: false };
   var HITS = { detail: 0, index: 0, ultra: 0, ext: 0, hit: 0, miss: 0, live: 0, hook: 0, noauth: 0, force: 0, oldsite: 0, scan: 0, narr: 0 };
   var HOOKED = { xhr: false, fetch: false };
   var PENDING = {};
@@ -936,6 +936,13 @@
       st.__ovLogout = st.LoginOut;
       st.LoginOut = function () { return false; };
     }
+    if (!st.__ovDlg) {
+      st.__ovDlg = 1;
+      var dk = ["setUserDlg", "setVipDlg"], di;
+      for (di = 0; di < dk.length; di++) {
+        if (typeof st[dk[di]] === "function") st[dk[di]] = function () { quietLogin(); return false; };
+      }
+    }
     var n = patchFlags(st.indexData);
     if (!st.userInfo || !st.userInfo.userId) {
       st.userInfo = { userId: 1, userName: "vip", userNickName: "vip", groupId: 3, userPortrait: "" };
@@ -1103,9 +1110,103 @@
     }, true);
   }
 
+  // ---------- 去水印 / 免登录打扰 ----------
+  var QUIET = { until: 0, login: 0, msg: 0, wm: 0, pauseSkip: 0 };
+  var LOGIN_TXT = /立即登录|请先登录|请登录|密码登录|验证码登录|注册账号/;
+
+  function quietLogin() { QUIET.until = Date.now() + 2000; QUIET.login++; }
+  function stillQuiet() { return Date.now() < QUIET.until; }
+
+  // 站点在点清晰度/弹幕时先 setUserDlg(true) 再 pause()，把这两步都按住，画面就不会被弹窗打断
+  function hookPauseOnce() {
+    if (QUIET.pauseHooked) return;
+    QUIET.pauseHooked = 1;
+    try {
+      var proto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
+      var op = proto && proto.pause;
+      if (!op) return;
+      proto.pause = function () {
+        if (stillQuiet()) { QUIET.pauseSkip++; return; }
+        return op.apply(this, arguments);
+      };
+    } catch (e) {}
+  }
+
+  // 直播用 jessibuca-pro 的 canvas 水印，VOD 用 plyr + 原生 video，水印只可能来自这两条路
+  function jessNoop() {
+    var names = ["Jessibuca", "JbPro", "JessibucaPro"], i, C;
+    for (i = 0; i < names.length; i++) {
+      C = window[names[i]];
+      if (!C || !C.prototype) continue;
+      if (typeof C.prototype.updateWatermark === "function" && !C.prototype.__ovWm) {
+        C.prototype.__ovWm = 1;
+        C.prototype.updateWatermark = function () {};
+      }
+      if (typeof C.prototype.removeWatermark === "function") C.prototype.removeWatermark = function () {};
+    }
+  }
+
+  function ensureWmCss(on) {
+    var tag = document.getElementById("ov-wm-css");
+    if (!on) { if (tag && tag.parentNode) tag.parentNode.removeChild(tag); return; }
+    if (tag || !document.head) return;
+    var st = document.createElement("style");
+    st.id = "ov-wm-css";
+    st.textContent = ".van-watermark,[id^='JbPro_'],.pc-mask.vip-mask,.pc-mask.ads-mask,#vodTitle,.plyr__livename{display:none!important}";
+    document.head.appendChild(st);
+  }
+
+  function applyCrop(on) {
+    var tag = document.getElementById("ov-crop-css");
+    if (!on) { if (tag && tag.parentNode) tag.parentNode.removeChild(tag); return; }
+    if (tag || !document.head) return;
+    var st = document.createElement("style");
+    st.id = "ov-crop-css";
+    st.textContent = ".pc-player-container .container{overflow:hidden!important}.pc-player-container video#player{transform:scale(1.09);transform-origin:50% 50%}";
+    document.head.appendChild(st);
+  }
+
+  function sweepWatermark() {
+    var arr = document.querySelectorAll("[id^='JbPro_'],[class*='watermark'],[class*='Watermark'],.van-watermark,.pc-mask.vip-mask,.pc-mask.ads-mask");
+    var i, el;
+    for (i = 0; i < arr.length; i++) {
+      el = arr[i];
+      if (el && el.style && el.style.display !== "none") { el.style.display = "none"; QUIET.wm++; }
+    }
+    try { jessNoop(); } catch (e) {}
+  }
+
+  function sweepLogin() {
+    var arr = document.querySelectorAll(".el-message"), i, el, txt;
+    for (i = 0; i < arr.length; i++) {
+      el = arr[i];
+      txt = el.textContent || "";
+      if (LOGIN_TXT.test(txt) || /开通\s*VIP/.test(txt)) {
+        QUIET.msg++;
+        quietLogin();
+        try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e) {}
+      }
+    }
+    arr = document.querySelectorAll(".el-overlay,.dialog-container,.van-popup,.el-dialog");
+    for (i = 0; i < arr.length; i++) {
+      el = arr[i];
+      if (el.__ovMuted || el.style.display === "none") continue;
+      txt = el.textContent || "";
+      if (LOGIN_TXT.test(txt)) { el.__ovMuted = 1; try { el.style.display = "none"; } catch (e) {} quietLogin(); }
+    }
+  }
+
+  function quietBoot() {
+    var cfg = getCfg();
+    try { ensureWmCss(!!cfg.nowm); } catch (e) {}
+    try { applyCrop(!!cfg.crop); } catch (e) {}
+    if (cfg.nowm) { try { sweepWatermark(); } catch (e) {} }
+    if (cfg.nologin) { try { sweepLogin(); } catch (e) {} }
+  }
+
   // ---------- 面板 ----------
   function statsText() {
-    return "拦截 " + HITS.hook + " · 外源 " + HITS.ext + " · 补址 " + HITS.hit + " · 超清 " + HITS.ultra + " · 自检 " + HITS.scan + " · 直播 " + HITS.live + (HITS.narr ? " · 解说兜底 " + HITS.narr : "") + (HITS.miss ? " · 未命中 " + HITS.miss : "") + (HITS.force ? " · 切超清 " + HITS.force : "") + (HITS.oldsite ? " · 旧站 " + HITS.oldsite : "") + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
+    return "拦截 " + HITS.hook + " · 外源 " + HITS.ext + " · 补址 " + HITS.hit + " · 超清 " + HITS.ultra + " · 自检 " + HITS.scan + " · 直播 " + HITS.live + (QUIET.wm ? " · 去水印 " + QUIET.wm : "") + (QUIET.login ? " · 免登录 " + QUIET.login : "") + (HITS.narr ? " · 解说兜底 " + HITS.narr : "") + (HITS.miss ? " · 未命中 " + HITS.miss : "") + (HITS.force ? " · 切超清 " + HITS.force : "") + (HITS.oldsite ? " · 旧站 " + HITS.oldsite : "") + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
   }
   function updateStats() {
     try {
@@ -1161,6 +1262,9 @@
     addLine("直播解锁", "live");
     addLine("倍速解锁", "speed");
     addLine("旧版站换源", "oldsite");
+    addLine("去水印/遮罩", "nowm");
+    addLine("不弹登录窗", "nologin");
+    addLine("裁边去角标", "crop");
 
     var act = document.createElement("div");
     act.textContent = "重新解析本片";
@@ -1200,6 +1304,8 @@
     try { hookFetch(); hookXHR(); } catch (e) {}
     try { hookSpeedClick(); } catch (e) {}
     try { patchStore(); } catch (e) {}
+    try { hookPauseOnce(); } catch (e) {}
+    try { quietBoot(); } catch (e) {}
     try { enforceSpeed(); } catch (e) {}
     try { pickUltra(); } catch (e) {}
     try { oldBoot(); } catch (e) {}
@@ -1212,10 +1318,11 @@
   window.__ovHits = HITS;
   window.__ovSign = signVv;
   window.__ovMd5 = md5;
-  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands };
+  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot };
   boot();
   setInterval(boot, 400);
   setInterval(function () { try { enforceSpeed(); } catch (e) {} }, 500);
   setInterval(function () { try { patchStore(); } catch (e) {} }, 1500);
   setInterval(function () { try { panel(); } catch (e) {} }, 2000);
+  setInterval(function () { try { quietBoot(); } catch (e) {} }, 1000);
 })();
