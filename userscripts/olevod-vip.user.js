@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.6.0
-// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 超清 1080p 优先 / 去播放器水印遮罩 / 拦截登录弹窗 / 倍速 / 直播 / 旧版站换源
+// @version      2.7.0
+// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
 // @match        https://www.olevod.com/*
@@ -22,15 +22,15 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.6.0";
+  var VERSION = "2.7.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
   var EXT_KEY = "olevod.vip.ext.";
   var SRC_KEY = "olevod.vip.srchealth";
   var OLD_KEY = "olevod.vip.old1080.";
-  var DEFAULTS = { speed: true, ultra: true, ext: true, live: true, panel: true, forceUltra: true, oldsite: true, nowm: true, nologin: true, crop: false, guess: true };
-  var HITS = { detail: 0, index: 0, ultra: 0, ext: 0, hit: 0, miss: 0, live: 0, hook: 0, noauth: 0, force: 0, oldsite: 0, scan: 0, narr: 0, guess: 0, guessOk: 0 };
+  var DEFAULTS = { speed: true, ultra: true, ext: true, live: true, panel: true, forceUltra: true, oldsite: true, nowm: true, nologin: true, crop: false, guess: true, noad: true };
+  var HITS = { detail: 0, index: 0, ultra: 0, ext: 0, hit: 0, miss: 0, live: 0, hook: 0, noauth: 0, force: 0, oldsite: 0, scan: 0, narr: 0, guess: 0, guessOk: 0, ad: 0 };
   var HOOKED = { xhr: false, fetch: false };
   var PENDING = {};
   var FLAGS_OFF = ["auth_vod", "auth_live", "auth_tv", "auth_tv_record", "auth_live_record", "auth_overseas", "live_live", "live_live_damaku", "live_record_comment"];
@@ -39,8 +39,16 @@
   function log() { try { console.info.apply(console, [TAG].concat([].slice.call(arguments))); } catch (e) {} }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
 
   function seedLogin() {
+    // 移动端开屏广告脚本（static.olelive.com/daa…js）自己判两个免广告条件：
+    //   localStorage.userinfo.groupId == 3  或  sessionStorage.indexdate 非空
+    // 前者由下面的造假完成，后者直接给个空对象占位，双保险。
+    try {
+      if (!ssGet("indexdate")) ssSet("indexdate", "{}");
+    } catch (e) {}
     var raw = lsGet("userinfo");
     var cur = null;
     try { cur = JSON.parse(raw || "null"); } catch (e) { cur = null; }
@@ -62,6 +70,10 @@
   function isVodDetail(url) { return String(url || "").indexOf("/v1/pub/vod/detail/") >= 0; }
   function isIndex(url) { return String(url || "").indexOf("/v1/pub/index/data") >= 0; }
   function isLiveInfo(url) { return String(url || "").indexOf("/v1/pub/live/info/") >= 0; }
+  // 广告位接口：anchor/check/{端}/{位}。PC 播放页 e、详情页 d 都会拉，
+  // 返回的 E2/E3/E4/E21/D1/D2/APACDEX_PC_E1..4 全是要往页面里塞的贴图与跳转，
+  // 与其在 DOM 里追着删，不如在响应里直接清空。
+  function isAnchor(url) { return String(url || "").indexOf("/v1/pub/index/anchor/check/") >= 0; }
   function isApi(url) { return String(url || "").indexOf("api.olelive.com") >= 0; }
   function isTarget(url) { return isVodDetail(url) || isIndex(url) || isLiveInfo(url) || isApi(url); }
   function detailId(url) {
@@ -1045,6 +1057,15 @@
     for (i = 0; i < FLAGS_ON.length; i++) if (d[FLAGS_ON[i]] !== true) { d[FLAGS_ON[i]] = true; n++; }
     return n;
   }
+  function patchAnchor(j) {
+    if (!j || typeof j !== "object") return 0;
+    var had = Array.isArray(j.data) ? j.data.length : 0;
+    j.data = [];
+    if (typeof j.msg === "string") j.msg = "ok";
+    if (had) HITS.ad += had;
+    return had ? 1 : 0;
+  }
+
   function patchIndex(j) {
     var d = j && j.data ? j.data : j;
     if (!d || typeof d !== "object") return 0;
@@ -1069,6 +1090,12 @@
       }
     }
     if (cfg.ultra) n += promoteUltra(d);
+    var vr = false, vu = "";
+    for (var q = 0; q < d.urls.length; q++) {
+      var qu = d.urls[q];
+      if (qu && Array.isArray(qu.vip_urls) && qu.vip_urls[0] && qu.vip_urls[0].url) { vr = true; vu = String(qu.vip_urls[0].url); break; }
+    }
+    DET.vipReady = vr; DET.id = String(d.id || ""); DET.ultra = vu; DET.swapped = vr;
     if (cfg.ext) {
       var rec = extCacheGet(d.id);
       if (rec && ((rec.eps && rec.eps.length) || rec.slice)) {
@@ -1124,9 +1151,16 @@
   }
 
   // ---------- 播放器 UI 辅助 ----------
+  // 移动端点 .rate-list2 会 emit xg-resolution-vip → switchURL(vip_urls[0].url)。
+  // 没有 vip_urls 的条目点了会切到 undefined 直接黑屏，所以必须记住这次改写里
+  // 到底有没有真的塞进 1080 链接（patchDetail 里写 DET.vipReady）。
+  var DET = { vipReady: false, id: "", ultra: "", swapped: false };
+
   function pickUltra() {
     if (!getCfg().forceUltra) return 0;
-    var items = document.querySelectorAll(".resolution-box .list");
+    // PC 没有 .resolution-box（站点把清晰度列表直接绑到组件 state），
+    // 移动端是 xgplayer 的 .rate-list（点它 emit xg-resolution-vip → switchURL）。
+    var items = document.querySelectorAll(".resolution-box .list,.rate-ui .rate-list,[class*='resolution'] .list,.el-dropdown-menu__item");
     if (!items || !items.length) return 0;
     var i, el, hit = null;
     for (i = 0; i < items.length; i++) {
@@ -1135,6 +1169,23 @@
     }
     if (!hit) return 0;
     if (String(hit.className || "").indexOf("active") >= 0) return 0;
+    // 移动端：只在确实拿到超清链时才点，且已经显示「超清」就不再点
+    var p = hit.parentNode, inRate = false, k;
+    for (k = 0; k < 3 && p; k++) { if (String(p.className || "").indexOf("rate-ui") >= 0) { inRate = true; break; } p = p.parentNode; }
+    if (inRate) {
+      if (!DET.vipReady) return 0;
+      // 数据层已经把主 url 换成 1080（promoteUltra / applyExt），播放器直接就在放超清。
+      // 再点一次 switchURL 会重新起流、画面黑一下，所以先比对当前 src。
+      var vd = document.querySelector("video");
+      var cs = vd && (vd.currentSrc || vd.src) ? String(vd.currentSrc || vd.src) : "";
+      if (DET.ultra && cs && cs.indexOf(DET.ultra) >= 0) {
+        var dt0 = document.querySelector(".definition-text");
+        if (dt0 && String(dt0.textContent || "").indexOf("超清") < 0) dt0.textContent = "超清";
+        return 0;
+      }
+      var dt = document.querySelector(".definition-text");
+      if (dt && String(dt.textContent || "").indexOf("超清") >= 0) return 0;
+    }
     var now = Date.now();
     if (hit.__ovAt && now - hit.__ovAt < 5000) return 0;
     hit.__ovAt = now;
@@ -1245,11 +1296,16 @@
 
   // ---------- 站点状态（pinia）修补 ----------
   function getPinia() {
-    var app = document.querySelector("#app");
-    var vm = app && app.__vue_app__;
-    var cfg = vm && vm.config;
-    var gp = cfg && cfg.globalProperties;
-    return (gp && gp.$pinia) || null;
+    // PC 挂在 #app，移动端 `app.mount("#root",!1)` —— 只认 #app 会让手机版永远拿不到 store
+    var sel = ["#app", "#root", "#__nuxt", "body > div"], i, el, vm, gp;
+    for (i = 0; i < sel.length; i++) {
+      el = document.querySelector(sel[i]);
+      if (!el) continue;
+      vm = el.__vue_app__;
+      gp = vm && vm.config && vm.config.globalProperties;
+      if (gp && gp.$pinia) return gp.$pinia;
+    }
+    return null;
   }
   function patchStore(p) {
     var pinia = p || getPinia();
@@ -1289,6 +1345,7 @@
       try { return JSON.stringify(j); } catch (e) { return text; }
     }
     var n = 0;
+    if (isAnchor(url)) n += patchAnchor(j);
     if (isVodDetail(url)) n += patchDetail(j);
     if (isIndex(url)) n += patchIndex(j);
     if (isLiveInfo(url)) n += patchLive(j);
@@ -1496,7 +1553,9 @@
     if (tag || !document.head) return;
     var st = document.createElement("style");
     st.id = "ov-wm-css";
-    st.textContent = ".van-watermark,[id^='JbPro_'],.pc-mask.vip-mask,.pc-mask.ads-mask,#vodTitle,.plyr__livename{display:none!important}";
+    st.textContent = ".van-watermark,[id^='JbPro_'],.pc-mask.vip-mask,.pc-mask.ads-mask,#vodTitle,.plyr__livename,"
+      + "#adsMaskBox,.ads-mask-box,.app-vod-box-ads,#appVodBoxAds,.app-vod-box-vip,#loading-box,#adtime,#adsnum,"
+      + ".ima-ad-container,.videoAdUi,#ad-container,.plyr__ads,.plyr__ad-container,.vjs-ad-container{display:none!important}";
     document.head.appendChild(st);
   }
 
@@ -1540,17 +1599,75 @@
     }
   }
 
+  // ---------- 去广告 ----------
+  // PC 的广告位全部来自 /v1/pub/index/anchor/check/pc/e 与 /pc/d：
+  //   E21 播放暂停 → ladyoffices.com/tag23（被整块 appendChild 进 .plyr__video-wrapper）
+  //   D1 详情页_B1L(ladyoffices) / D2 详情页_B1R(m8hy.com)
+  //   E2 t.me/s7yl、E3 153.43.208.186:65034、E4 trackercompass.com
+  // 移动端的广告是移动 HTML 内联的 #loading-box + initAds()（static.olelive.com/daa…js），
+  // 5 秒倒计时贴图；免广告条件本来就是 groupId==3，直接按住 initAds 即可。
+  var AD_HOST = /ladyoffices\.com|m8hy\.com|trackercompass\.com|aniview\.com|googlesyndication|doubleclick\.net|imasdk|\/tag23\/|\/s7yl|153\.43\.208\.186/i;
+
+  // 广告脚本自己会在 window.onload 里调 initAds()。用 defineProperty 挡不住
+  // 「函数声明覆盖可配置属性」这条规则，所以每秒重新压一次：谁把它写回来就再盖掉。
+  function adSeal() {
+    var ks = ["initAds", "onAdsHide"], i, fn;
+    for (i = 0; i < ks.length; i++) {
+      try {
+        fn = window[ks[i]];
+        if (typeof fn === "function" && !fn.__ovNoop) {
+          var nop = function () {};
+          nop.__ovNoop = 1;
+          window[ks[i]] = nop;
+        }
+      } catch (e) {}
+    }
+  }
+
+  function adHide(el) {
+    var p = el, i, tag, id, cn;
+    for (i = 0; i < 5 && p; i++) {
+      tag = String(p.tagName || "");
+      id = String(p.id || "");
+      cn = String((p.className && p.className.baseVal !== undefined) ? p.className.baseVal : (p.className || ""));
+      if (/adsMaskBox|ads-mask|appVodBoxAds|app-vod-box-ads|loading-box|ad-container|videoAdUi|ima-ad/i.test(id + " " + cn) || tag === "A") {
+        try { if (p.style.display !== "none") { p.style.display = "none"; HITS.ad++; } } catch (e) {}
+        return;
+      }
+      p = p.parentNode;
+    }
+    try { if (el.style.display !== "none") { el.style.display = "none"; HITS.ad++; } } catch (e) {}
+  }
+
+  function sweepAds() {
+    adSeal();
+    var arr, i, el, v;
+    try { arr = document.querySelectorAll("a[href],img[src],iframe[src]"); } catch (e) { arr = []; }
+    for (i = 0; i < arr.length; i++) {
+      el = arr[i];
+      v = el.getAttribute("href") || el.getAttribute("src") || "";
+      if (!v || !AD_HOST.test(v)) continue;
+      adHide(el);
+    }
+    var ids = ["adsMaskBox", "loading-box", "appVodBoxAds", "adtime"], j;
+    for (j = 0; j < ids.length; j++) {
+      el = document.getElementById(ids[j]);
+      if (el && el.style.display !== "none") { try { el.style.display = "none"; HITS.ad++; } catch (e) {} }
+    }
+  }
+
   function quietBoot() {
     var cfg = getCfg();
     try { ensureWmCss(!!cfg.nowm); } catch (e) {}
     try { applyCrop(!!cfg.crop); } catch (e) {}
     if (cfg.nowm) { try { sweepWatermark(); } catch (e) {} }
     if (cfg.nologin) { try { sweepLogin(); } catch (e) {} }
+    if (cfg.noad) { try { sweepAds(); } catch (e) {} }
   }
 
   // ---------- 面板 ----------
   function statsText() {
-    return "拦截 " + HITS.hook + " · 外源 " + HITS.ext + " · 补址 " + HITS.hit + " · 超清 " + HITS.ultra + " · 自检 " + HITS.scan + " · 直播 " + HITS.live + (QUIET.wm ? " · 去水印 " + QUIET.wm : "") + (QUIET.login ? " · 免登录 " + QUIET.login : "") + (HITS.narr ? " · 解说兜底 " + HITS.narr : "") + (HITS.guessOk ? " · 推演补链 " + HITS.guessOk : "") + (HITS.miss ? " · 未命中 " + HITS.miss : "") + (HITS.force ? " · 切超清 " + HITS.force : "") + (HITS.oldsite ? " · 旧站 " + HITS.oldsite : "") + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
+    return "拦截 " + HITS.hook + " · 外源 " + HITS.ext + " · 补址 " + HITS.hit + " · 超清 " + HITS.ultra + " · 自检 " + HITS.scan + " · 直播 " + HITS.live + (QUIET.wm ? " · 去水印 " + QUIET.wm : "") + (QUIET.login ? " · 免登录 " + QUIET.login : "") + (HITS.ad ? " · 去广告 " + HITS.ad : "") + (HITS.narr ? " · 解说兜底 " + HITS.narr : "") + (HITS.guessOk ? " · 推演补链 " + HITS.guessOk : "") + (HITS.miss ? " · 未命中 " + HITS.miss : "") + (HITS.force ? " · 切超清 " + HITS.force : "") + (HITS.oldsite ? " · 旧站 " + HITS.oldsite : "") + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
   }
   function updateStats() {
     try {
@@ -1609,6 +1726,7 @@
     addLine("去水印/遮罩", "nowm");
     addLine("不弹登录窗", "nologin");
     addLine("裁边去角标", "crop");
+    addLine("去掉播放器广告", "noad");
     addLine("短剧推演补链", "guess");
 
     var act = document.createElement("div");
@@ -1666,7 +1784,7 @@
   window.__ovHits = HITS;
   window.__ovSign = signVv;
   window.__ovMd5 = md5;
-  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, err: function () { return LASTERR; } };
+  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, ultra: pickUltra, det: DET, err: function () { return LASTERR; } };
   boot();
   setInterval(boot, 400);
   setInterval(function () { try { enforceSpeed(); } catch (e) {} }, 500);
