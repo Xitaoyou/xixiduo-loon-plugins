@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.5.0
+// @version      2.5.1
 // @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 超清 1080p 优先 / 去播放器水印遮罩 / 拦截登录弹窗 / 倍速 / 直播 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
@@ -22,7 +22,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.5.0";
+  var VERSION = "2.5.1";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -67,6 +67,12 @@
   function detailId(url) {
     var m = /\/v1\/pub\/vod\/detail\/(\d+)/.exec(String(url || ""));
     return m ? m[1] : "";
+  }
+  // 只有真正要出画面的页面才值得「拦住详情请求等外源解析完」。
+  // 详情页（/details-3-32617.html）只是列表，把它的接口响应扣住 2–15 秒就是黑屏。
+  function isPlayerPage() {
+    var p = String(location.pathname || "");
+    return p.indexOf("/player/vod/") >= 0 || p.indexOf("/vod/play/id/") >= 0 || p.indexOf("plyr3.html") >= 0;
   }
 
   // ---------- 站点签名 _vv ----------
@@ -788,14 +794,39 @@
   }
   function extCacheSet(id, rec) { try { lsSet(EXT_KEY + id, JSON.stringify(rec)); } catch (e) {} }
 
-  function extPrepare(id) {
+  // 详情 JSON 单独缓存 10 分钟：详情页预热过一次，进播放页就不用再打接口。
+  // 这决定了「播放页要不要为了外源解析而扣住首屏」——400ms 判完就能放行。
+  var DETAIL = {};
+  function fetchDetail(id) {
+    var hit = DETAIL[id];
+    if (hit && Date.now() - hit.at < 600000) return Promise.resolve(hit.d);
+    // 必须用 /true：/false 是空壳（urls[].url 全空），拿它判「是否已能播」会把所有免费片也当成 VIP
+    return apiGet("/v1/pub/vod/detail/" + id + "/true").then(function (j) {
+      var d = (j && j.data) || {};
+      if (d && Array.isArray(d.urls) && d.urls.length) DETAIL[id] = { at: Date.now(), d: d };
+      return d;
+    });
+  }
+  // 这条片子到底需不需要外源/推演？只读详情，不做任何探链。
+  function holdDecision(id) {
+    return fetchDetail(id).then(function (d) {
+      var urls = Array.isArray(d.urls) ? d.urls : [];
+      if (!urls.length) return true;
+      if (d.vip) return true;
+      var filled = 0, i;
+      for (i = 0; i < urls.length; i++) if (urls[i] && urls[i].url) filled++;
+      if (filled < urls.length) return true;
+      return false;
+    }, function () { return false; });
+  }
+
+  function extPrepare(id, opts) {
     if (!id) return Promise.resolve(null);
+    var bg = !!(opts && opts.bg);
     var cached = extCacheGet(id);
     if (cached) return Promise.resolve(cached);
     if (PENDING[id]) return PENDING[id];
-    // 必须用 /true：/false 是空壳（urls[].url 全空），拿它判「是否已能播」会把所有免费片也当成 VIP
-    PENDING[id] = apiGet("/v1/pub/vod/detail/" + id + "/true").then(function (j) {
-      var d = (j && j.data) || {};
+    PENDING[id] = fetchDetail(id).then(function (d) {
       var urls = Array.isArray(d.urls) ? d.urls : [];
       var filled = 0, i;
       for (i = 0; i < urls.length; i++) if (urls[i] && urls[i].url) filled++;
@@ -803,6 +834,9 @@
       // 站点给了链接也要实测：欧乐自家 CDN 有过 master 200 / 子列表 403 的片子
       var preFree = parseInt(d.preFree, 10) || 0;
       var lockedCnt = urls.length - filled;
+      // 详情页预热时：全量已下发且非 VIP 的条目直接收工，不跑 6 条链自检（12 个请求 ≈ 2 秒）。
+      // 故意不写缓存——真进播放页还要再验一次链，别让这里的乐观结论顶掉自检。
+      if (bg && !d.vip && !lockedCnt && urls.length > 0) { DETAIL[id] = { at: Date.now(), d: d }; return null; }
       // 短剧/剧集：后半段连 url 都不下发，先看能不能用 clipFrom/clipTo 推演补上。
       // 推演一旦把「所有没下发的集」都补出来（这个 CDN 上几乎总能），就直接收工：
       // 不必再跑站内自检和外源，省掉 6–8 秒。
@@ -1012,7 +1046,8 @@
       if (rec && ((rec.eps && rec.eps.length) || rec.slice)) {
         n += applyExt(d, rec);
       } else if (!rec) {
-        try { extPrepare(d.id); } catch (e) {}
+        // 详情/列表页只在后台预热，别在那儿跑完整探链把带宽吃满
+        try { extPrepare(d.id, isPlayerPage() ? null : { bg: 1 }); } catch (e) {}
       }
     }
     if (n) HITS.detail++;
@@ -1239,6 +1274,11 @@
     if (String(url || "").indexOf("__ovraw=1") >= 0) return Promise.resolve(text);
     var id = detailId(url);
     if (!id || extCacheGet(id)) return Promise.resolve(rewrite(text, url));
+    // 非播放页（详情/列表/搜索）：后台预热，响应立刻放行，绝不扣住页面
+    if (!isPlayerPage()) {
+      try { extPrepare(id, { bg: 1 }); } catch (e0) {}
+      return Promise.resolve(rewrite(text, url));
+    }
     return extPrepare(id).then(function () { return rewrite(text, url); }, function () { return rewrite(text, url); });
   }
 
@@ -1332,10 +1372,21 @@
         released = true;
         try { oSend.apply(xhr, args); } catch (e) {}
       }
-      try {
-        extPrepare(id).then(release, release);
-      } catch (e) { release(); }
       setTimeout(release, 15000);
+      // 先花 ~400ms 判「这片子需不需要外源」。免费片/全量已下发就地放行，
+      // 不再陪跑 12 个 m3u8 探链——这是首屏黑屏 2.6s 的主因。
+      // 判定本身也要有上限：接口卡住时别把首屏扣满 15 秒，1.2 秒判不出来就先放行。
+      var decided = false;
+      function decide(need) {
+        if (decided) return;
+        decided = true;
+        if (!need) { release(); return; }
+        extPrepare(id).then(release, release);
+      }
+      setTimeout(function () { decide(false); }, 1200);
+      try {
+        holdDecision(id).then(decide, function () { decide(false); });
+      } catch (e) { decide(false); }
       return true;
     }
 
@@ -1348,7 +1399,12 @@
       if (isTarget(self.__ovUrl)) shield(self);
       if (isVodDetail(self.__ovUrl) && getCfg().ext && self.__ovUrl.indexOf("__ovraw=1") < 0 && !self.__ovHeld) {
         self.__ovHeld = true;
-        if (holdDetail(self, arguments)) return;
+        if (isPlayerPage()) {
+          if (holdDetail(self, arguments)) return;
+        } else {
+          // 详情页只预热不拦截：详情页黑屏的根因就是这里以前无条件 holdDetail
+          try { extPrepare(detailId(self.__ovUrl), { bg: 1 }); } catch (e0) {}
+        }
       }
       return oSend.apply(this, arguments);
     };
@@ -1531,7 +1587,7 @@
     act.textContent = "重新解析本片";
     act.style.cssText = "font-size:11px;opacity:.8;margin-top:6px;cursor:pointer;text-decoration:underline;";
     act.addEventListener("click", function () {
-      var pm = /(?:player\/vod\/\d+-)(\d+)/.exec(location.pathname);
+      var pm = /(?:player\/vod\/\d+-)(\d+)/.exec(location.pathname) || /\/details-\d+-(\d+)\.html/.exec(location.pathname);
       if (pm) { try { localStorage.removeItem(EXT_KEY + pm[1]); } catch (e) {} }
       try { location.reload(); } catch (e) {}
     });
@@ -1542,48 +1598,3 @@
     close.style.cssText = "font-size:11px;opacity:.6;text-align:right;margin-top:4px;cursor:pointer;";
     close.addEventListener("click", function () { card.style.display = "none"; });
     card.appendChild(close);
-    pill.addEventListener("click", function (ev) { ev.stopPropagation(); card.style.display = card.style.display === "none" ? "block" : "none"; });
-    return box;
-  }
-  function panel() {
-    if (!getCfg().panel) {
-      if (PANEL && PANEL.parentNode) PANEL.parentNode.removeChild(PANEL);
-      return;
-    }
-    if (!document.body) return;
-    if (!PANEL) PANEL = buildPanel();
-    if (!PANEL.parentNode) document.body.appendChild(PANEL);
-    updateStats();
-  }
-
-  function warm() {
-    var pm = /player\/vod\/\d+-(\d+)-/.exec(location.pathname) || /vod\/detail\/(\d+)/.exec(location.pathname) || /player\/vod\/(\d+)/.exec(location.pathname);
-    if (pm && getCfg().ext) { try { extPrepare(pm[1]); } catch (e) {} }
-  }
-
-  function boot() {
-    try { hookFetch(); hookXHR(); } catch (e) {}
-    try { hookSpeedClick(); } catch (e) {}
-    try { patchStore(); } catch (e) {}
-    try { hookPauseOnce(); } catch (e) {}
-    try { quietBoot(); } catch (e) {}
-    try { enforceSpeed(); } catch (e) {}
-    try { pickUltra(); } catch (e) {}
-    try { oldBoot(); } catch (e) {}
-    try { panel(); } catch (e) {}
-    if (!boot.__warm) { boot.__warm = 1; try { warm(); } catch (e) {} }
-  }
-
-  try { seedLogin(); } catch (e) {}
-  window.__ovVersion = VERSION;
-  window.__ovHits = HITS;
-  window.__ovSign = signVv;
-  window.__ovMd5 = md5;
-  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, err: function () { return LASTERR; } };
-  boot();
-  setInterval(boot, 400);
-  setInterval(function () { try { enforceSpeed(); } catch (e) {} }, 500);
-  setInterval(function () { try { patchStore(); } catch (e) {} }, 1500);
-  setInterval(function () { try { panel(); } catch (e) {} }, 2000);
-  setInterval(function () { try { quietBoot(); } catch (e) {} }, 1000);
-})();
