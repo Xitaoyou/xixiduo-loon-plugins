@@ -1,29 +1,33 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
-// @namespace    olevod-vip
-// @version      1.8.0
-// @description  VIP 身份显示 + 全部会员权益：倍速 / 超清 / VIP 剧集 / 直播 / VIP 专享片源（本地改写响应，不改服务器数据）
+// @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
+// @version      1.9.0
+// @description  VIP 身份显示 + 全部会员权益：倍速 / 超清 / 自动切超清 / VIP 剧集 / 直播 / VIP 专享片源 / 旧版站换源
+// @author       Xitaoyou
+// @license      MIT
 // @match        https://www.olevod.com/*
 // @match        https://olevod.com/*
 // @match        https://*.olevod.com/*
+// @match        https://www.olehdtv.com/*
+// @match        https://olehdtv.com/*
+// @match        https://*.olehdtv.com/*
 // @grant        none
 // @run-at       document-start
+// @noframes     false
 // @downloadURL  https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/olevod-vip.user.js
 // @updateURL    https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/olevod-vip.user.js
-// @license      MIT
-// @noframes
 // ==/UserScript==
 
 (function () {
   "use strict";
-  var VERSION = "1.8.0";
+  var VERSION = "1.9.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
   var MIRROR_KEY = "olevod.vip.mirror";
   var TRY_KEY = "olevod.vip.try.";
-  var DEFAULTS = { speed: true, ultra: true, episode: true, live: true, mirror: true, panel: true };
-  var HITS = { detail: 0, index: 0, ultra: 0, locked: 0, rebuilt: 0, live: 0, hook: 0, mirror: 0, nomirror: 0, noauth: 0 };
+  var DEFAULTS = { speed: true, ultra: true, episode: true, live: true, mirror: true, panel: true, forceUltra: true, oldsite: true };
+  var HITS = { detail: 0, index: 0, ultra: 0, locked: 0, rebuilt: 0, live: 0, hook: 0, mirror: 0, nomirror: 0, noauth: 0, force: 0, oldsite: 0 };
   var HOOKED = { xhr: false, fetch: false };
   var FLAGS_OFF = ["auth_vod", "auth_live", "auth_tv", "auth_tv_record", "auth_live_record", "auth_overseas", "live_live", "live_live_damaku", "live_record_comment"];
   var FLAGS_ON = ["vip_seek", "vod_vip_download"];
@@ -111,9 +115,9 @@
     return n.slice(0, 3) + arr[0] + n.slice(6, 11) + arr[1] + n.slice(14, 19) + arr[2] + n.slice(22, 27) + arr[3] + n.slice(30);
   }
 
-  function apiGet(path) {
+  function apiGet(path, raw) {
     var vv = signVv(Math.floor(Date.now() / 1000));
-    var url = "https://api.olelive.com" + path + (path.indexOf("?") >= 0 ? "&" : "?") + "_vv=" + vv;
+    var url = "https://api.olelive.com" + path + (path.indexOf("?") >= 0 ? "&" : "?") + "_vv=" + vv + (raw ? "&__ovraw=1" : "");
     return fetch(url, { credentials: "omit" }).then(function (r) { return r.json(); });
   }
 
@@ -463,8 +467,144 @@
     return n;
   }
 
+  // ---- 强制超清：站点播放器默认停在「高清」，这里自动切到「超清」----
+  function pickUltra() {
+    if (!getCfg().forceUltra) return 0;
+    var items = document.querySelectorAll(".resolution-box .list");
+    if (!items || !items.length) return 0;
+    var i, el, hit = null;
+    for (i = 0; i < items.length; i++) {
+      el = items[i];
+      if (String(el.textContent || "").indexOf("超清") >= 0) { hit = el; break; }
+    }
+    if (!hit) return 0;
+    if (String(hit.className || "").indexOf("active") >= 0) return 0;
+    var now = Date.now();
+    if (hit.__ovAt && now - hit.__ovAt < 5000) return 0;
+    hit.__ovAt = now;
+    try { hit.click(); } catch (e) {
+      try { hit.dispatchEvent(new MouseEvent("click", { bubbles: true })); } catch (e2) {}
+    }
+    HITS.force++;
+    updateStats();
+    return 1;
+  }
+
+  // ---- 旧版站 olehdtv.com：借新版 API 的 1080p 源换掉 720p ----
+  var OLD_KEY = "olevod.vip.old1080.";
+  function oldHost() { return String(location.hostname || "").indexOf("olehdtv") >= 0; }
+  function oldIdOf(url) {
+    var m = /([A-Za-z0-9]{8})\/mp4\//.exec(String(url || ""));
+    return m ? m[1] : "";
+  }
+  function getOldMap(id) {
+    try { return JSON.parse(localStorage.getItem(OLD_KEY + id) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function setOldMap(id, m) { try { localStorage.setItem(OLD_KEY + id, JSON.stringify(m)); } catch (e) {} }
+  function prefetchOld(id) {
+    if (!id) return;
+    var m = getOldMap(id);
+    if (m && m.__t && m.__v === 2 && Date.now() - m.__t < 600000) return;
+    apiGet("/v1/pub/vod/detail/" + id + "/true", true).then(function (j) {
+      var d = j && j.data ? j.data : {};
+      var urls = Array.isArray(d.urls) ? d.urls : [];
+      var out = { __t: Date.now(), __v: 2 };
+      var i, u, vu, hi;
+      for (i = 0; i < urls.length; i++) {
+        u = urls[i] || {};
+        vu = Array.isArray(u.vip_urls) && u.vip_urls.length ? u.vip_urls[0] : null;
+        hi = vu && vu.url ? vu.url : "";
+        if (!hi) continue;
+        if (oldIdOf(u.url)) out[oldIdOf(u.url)] = hi;
+        if (oldIdOf(hi)) out["v:" + oldIdOf(hi)] = u.url || "";
+        if (u.index) out["#" + u.index] = hi;
+      }
+      setOldMap(id, out);
+      HITS.oldsite++;
+      updateStats();
+      log("old-site map ready for", id, Object.keys(out).length - 1);
+    }).catch(function () {});
+  }
+  function oldMapFor(map, url) {
+    if (!map || !url) return "";
+    var id = oldIdOf(url);
+    if (id && typeof map[id] === "string") return map[id];
+    if (typeof map[String(url)] === "string") return map[String(url)];
+    return "";
+  }
+  function oldAllMaps() {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(OLD_KEY) !== 0) continue;
+        try { out.push(JSON.parse(localStorage.getItem(k) || "{}") || {}); } catch (e) {}
+      }
+    } catch (e2) {}
+    return out;
+  }
+  // 播放器 iframe 内部：把 hls 源换成 localStorage 里缓存的 1080p 地址
+  function oldFrameSwap() {
+    if (String(location.pathname || "").indexOf("plyr3.html") < 0) return 0;
+    var w = window;
+    var h = w.hls;
+    if (!h || typeof h.loadSource !== "function") return 0;
+    var cur = String(h.url || "");
+    if (!cur) {
+      try { cur = String((w.MacPlayer && w.MacPlayer.PlayUrl) || ""); } catch (e0) { cur = ""; }
+    }
+    if (!cur) {
+      try { cur = String((window.parent && window.parent.MacPlayer && window.parent.MacPlayer.PlayUrl) || ""); } catch (e1) { cur = ""; }
+    }
+    if (!cur) {
+      try { cur = String((h.levels && h.levels[0] && h.levels[0].url) || ""); } catch (e2) { cur = ""; }
+    }
+    var id = oldIdOf(cur);
+    if (!id) return 0;
+    if (w.__ovOldHi === id) return 0;
+    var maps = oldAllMaps();
+    var i, hi = "";
+    for (i = 0; i < maps.length; i++) {
+      if (typeof maps[i][id] === "string") { hi = maps[i][id]; break; }
+    }
+    if (!hi) return 0;
+    w.__ovOldHi = id;
+    try { h.loadSource(hi); } catch (e) {
+      try {
+        if (typeof w.Hls === "function") {
+          var h2 = new w.Hls({ maxBufferLength: 30 });
+          w.hls = h2;
+          h2.loadSource(hi);
+          var v = document.querySelector("video");
+          if (v) h2.attachMedia(v);
+        }
+      } catch (e2) { return 0; }
+    }
+    HITS.oldsite++;
+    updateStats();
+    log("old-site switched to ultra for", id);
+    return 1;
+  }
+  // 播放页外层：先把新版 API 的映射取回来，供 iframe 内部使用
+  function oldPlaySwap() {
+    if (!oldHost() || !getCfg().oldsite) return 0;
+    var pm = /\/vod\/play\/id\/(\d+)\//.exec(location.pathname);
+    if (!pm) return 0;
+    var map = getOldMap(pm[1]);
+    if (!map.__t) { prefetchOld(pm[1]); return 0; }
+    return 0;
+  }
+  function oldBoot() {
+    if (!getCfg().oldsite) return;
+    try { if (oldFrameSwap()) return; } catch (e) {}
+    if (!oldHost()) return;
+    var dm = /\/vod\/detail\/id\/(\d+)\.html/.exec(location.pathname);
+    if (dm) { prefetchOld(dm[1]); return; }
+    try { oldPlaySwap(); } catch (e2) {}
+  }
   function rewrite(text, url) {
     if (!isTarget(url)) return text;
+    if (String(url || "").indexOf("__ovraw=1") >= 0) return text;
     var j = null;
     try { j = JSON.parse(text); } catch (e) { return text; }
     if (!j || typeof j !== "object") return text;
@@ -589,7 +729,7 @@
   }
 
   function statsText() {
-    return "拦截 " + HITS.hook + " · 超清 " + HITS.ultra + " · 重建 " + HITS.rebuilt + " · 镜像 " + HITS.mirror + " · 直播 " + HITS.live + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
+    return "拦截 " + HITS.hook + " · 超清 " + HITS.ultra + " · 重建 " + HITS.rebuilt + " · 镜像 " + HITS.mirror + " · 直播 " + HITS.live + (HITS.force ? " · 切超清 " + HITS.force : "") + (HITS.oldsite ? " · 旧站 " + HITS.oldsite : "") + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
   }
   function updateStats() {
     try {
@@ -644,6 +784,8 @@
     addLine("VIP 片源镜像", "mirror");
     addLine("直播解锁", "live");
     addLine("倍速解锁", "speed");
+    addLine("自动切超清", "forceUltra");
+    addLine("旧版站换源", "oldsite");
     var close = document.createElement("div");
     close.textContent = "收起";
     close.style.cssText = "font-size:11px;opacity:.6;text-align:right;margin-top:4px;cursor:pointer;";
@@ -667,6 +809,8 @@
     try { hookSpeedClick(); } catch (e) {}
     try { patchStore(); } catch (e) {}
     try { enforceSpeed(); } catch (e) {}
+    try { pickUltra(); } catch (e) {}
+    try { oldBoot(); } catch (e) {}
     try { panel(); } catch (e) {}
   }
   try { seedLogin(); } catch (e) {}
