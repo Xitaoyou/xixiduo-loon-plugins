@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    olevod-vip
-// @version      1.3.1
-// @description  倍速 / 超清 / VIP 剧集 / 直播 解锁（本地解锁，不伪造登录态）
+// @version      1.4.0
+// @description  倍速 / 超清 / VIP 剧集 / 直播 解锁（本地改写响应，不改服务器数据）
 // @match        https://www.olevod.com/*
 // @match        https://olevod.com/*
 // @match        https://*.olevod.com/*
