@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         kubb.tv 会员解锁（酷播）
 // @namespace    https://www.kubb.tv/
-// @version      2.4.0
+// @version      2.4.1
 // @description  kubb.tv 会员态 / 广告清理 / 选到假档位自动搜同名高清（>576P 才跳）/ 进页静默预搜 + 底部提示 / 直链播放
 // @author       Little Code Sauce
 // @match        https://www.kubb.tv/*
@@ -29,7 +29,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "2.4.0";
+  var VERSION = "2.4.1";
   var API_RE = /^https?:\/\/(m10\.kubb\.tv|api\.miolive\.tv|rankv21\.kubb\.tv|w\.anybound\.vip|upload\.kubb\.tv|m\.kubb\.tv|www\.kubb\.tv)\//i;
   var PLAY_RE = /\/video\/(play|getlastview)/i;
   var CFG_KEY = "kubb.vip.cfg";
@@ -1135,17 +1135,7 @@
               if (p.length < 2 || !/^https?:/.test(p[1])) return;
               if (!/\.m3u8/i.test(p[1])) return;
               all.push({
-                site: src.name, from: labs[gi] || "", label: p[0] || "", url: p[1],
-                remark: String(v.vod_remarks || ""), match: hit, res: null, err: "", epScore: hdEpScore(p[0] || "", epKey)
-              });
-            });
-          });
-        });
-        STATE.hd.diag.push({ site: src.name, hits: matched, note: src.note || "" });
-        src.found = null;
-      });
-
-      var seen = {}, uniq = [];
+                site: 
       all.forEach(function (x) { if (!seen[x.url]) { seen[x.url] = 1; uniq.push(x); } });
       STATE.hd.list = uniq;
       STATE.hd.status = uniq.length ? "ok" : "empty";
