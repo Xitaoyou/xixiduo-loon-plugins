@@ -1,0 +1,1338 @@
+// ==UserScript==
+// @name         kubb.tv 会员解锁（酷播）
+// @namespace    https://www.kubb.tv/
+// @version      2.2.0
+// @description  kubb.tv 会员态 / 2 倍速 / 广告清理 / 多源高清 / 直链播放
+// @author       Little Code Sauce
+// @match        https://www.kubb.tv/*
+// @match        https://m.kubb.tv/*
+// @run-at       document-start
+// @grant        GM_xmlhttpRequest
+// @connect      api.apibdzy.com
+// @connect      cj.rycjapi.com
+// @connect      cj.lziapi.com
+// @connect      cj.ffzyapi.com
+// @connect      bfzyapi.com
+// @connect      jszyapi.com
+// @connect      b3.bdzybf22.com
+// @connect      svip.ryiplay18.com
+// @connect      *
+// @downloadURL  https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/kubb-vip.user.js
+// @updateURL    https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/kubb-vip.user.js
+// @license      MIT
+// @noframes
+// ==/UserScript==
+
+(function () {
+  "use strict";
+
+  var VERSION = "2.2.0";
+  var API_RE = /^https?:\/\/(m10\.kubb\.tv|api\.miolive\.tv|rankv21\.kubb\.tv|w\.anybound\.vip|upload\.kubb\.tv|m\.kubb\.tv|www\.kubb\.tv)\//i;
+  var PLAY_RE = /\/video\/(play|getlastview)/i;
+  var CFG_KEY = "kubb.vip.cfg";
+
+  /* sysName 字符串权限（user/getuserext 下发的实际取值） */
+  var PERM_NAME = [
+    "autoplay-next-episode", "create-poll", "define-danmu-color", "download-video", "favorite",
+    "filter-button", "filter-type", "publish-comment", "publish-date", "publish-time",
+    "record-last-position", "speed", "upload-video", "view-adult-video", "view-count",
+    "view-hd-video", "view-std-video", "vip-emotions"
+  ];
+
+  /* ★ 播放器内部真正查的是数字枚举：isValid(O.b.FilterFrontAds) 传进来的是 17 而不是字符串。
+     permissionList.findIndex(t => t.sysName == e) 用宽松比较，所以塞数字 sysName 才会命中。 */
+  var PERM_NUM = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+
+  var CFG = load();
+
+  function load() {
+    /* fake 默认关闭：伪造登录态会让站点以为有会话，评论/收藏接口可能报错。
+       2x 倍速只需要 roleId>0，登录用户改个 gid 就够，不必造用户。 */
+    /* fake 必须开：2.js checkIfNeedToggle 的 2.0 档要求 user.id 真值且 roleId!==0，
+       未登录时 getuserinfo 返回空数组，前端 user 永远是 {level:0,group:-1} → 一定弹充值框。
+       注入的用户 token.uid=0，appendUserInfo 不会把 uid 拼进签名 query，不影响服务端请求。 */
+    var d = { member: true, fake: true, quality: false, episode: true, ads: true, pageAds: true, speed: true, hd: true };
+    try {
+      var s = localStorage.getItem(CFG_KEY);
+      if (s) {
+        var j = JSON.parse(s);
+        Object.keys(d).forEach(function (k) { if (typeof j[k] === "boolean") d[k] = j[k]; });
+      }
+    } catch (e) {}
+    d.quality = false; /* 服务端不下发高画质地址，强开只会卡在「正在切换清晰度」 */
+    return d;
+  }
+
+  function save() {
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) {}
+  }
+
+  var STATE = {
+    clarity: [], tiers: [], stream: "", mediaKey: "", title: "", captured: false,
+    dashUrl: "", dashReps: [], dashBest: null, dashStatus: "idle",
+    hd: { status: "idle", name: "", names: [], list: [], best: null, diag: [] }
+  };
+  var HITS = {
+    seen: 0, changed: 0, last: "", hosts: [], qualitySkipped: 0, fallbackIgnored: 0,
+    permsFilled: 0, adStripped: 0
+  };
+
+  function isObj(v) { return v && typeof v === "object"; }
+
+  function noteHost(url) {
+    try {
+      var h = String(url).split("/")[2] || "";
+      if (!h || HITS.hosts.indexOf(h) >= 0) return;
+      if (HITS.hosts.length < 24) HITS.hosts.push(h);
+    } catch (e) {}
+  }
+
+  function usablePath(item) {
+    var p = item && item.path;
+    if (!p) return "";
+    var r = p.result;
+    return typeof r === "string" && r.length > 8 ? r : "";
+  }
+
+  /* 站点公共兜底流：MasterPlayList 完全忽略 id，永远回一份 1024x576 的公共片 */
+  function isFallbackStream(url) {
+    return /\/MasterPlayList/i.test(String(url));
+  }
+
+  /* ---------------- 会员态 ---------------- */
+
+  function fakeUser() {
+    return {
+      uid: 1, id: 1, gid: 1, roleId: 1,
+      userName: "kubb", userNameRaw: "kubb", nickName: "kubb", headImage: "",
+      endDays: 3650, endDate: "2099-12-31 23:59:59", daysOfMembership: 3650,
+      membershipExpiryDate: "2099-12-31", vipImage: "normal-vip.png", dnCoins: 999999,
+      token: { uid: 0, gid: 1 }
+    };
+  }
+
+  /* 只认「账号对象」：uid 必须是数字，且带有 token / vipImage / endDays / daysOfMembership
+     里的任一项。评论对象也有 uid，但不带这些东西，不能当成账号去改。 */
+  function looksLikeUser(o) {
+    if (!isObj(o) || Array.isArray(o)) return false;
+    if (typeof o.uid !== "number") return false;
+    return isObj(o.token) || typeof o.vipImage === "string" ||
+      typeof o.endDays === "number" || typeof o.daysOfMembership === "number";
+  }
+
+  /* ★ 关键：gid 决定两件事
+     1) 4.js get getGID() → ("shouldSkipAds", getGID>0 || hasBought)：>0 直接跳过贴片
+     2) 2.js checkIfNeedToggle(t)：t=5 是 2.0 倍速档，已登录但 roleId===0 会退出全屏并弹充值框；
+        roleId 来自 fromGetAuthorizedUserInfo 的 roleId: t.gid，所以 gid>0 → roleId>0 → 放行 */
+  function patchUser(o) {
+    if (!looksLikeUser(o)) return false;
+    var c = false;
+
+    if (CFG.fake) {
+      if (typeof o.uid !== "number" || o.uid <= 0) { o.uid = 1; c = true; }
+      if (typeof o.id !== "number" || o.id <= 0) { o.id = 1; c = true; }
+    }
+    /* gid>0 → fromGetAuthorizedUserInfo 里 roleId=gid>0 → 2.js checkIfNeedToggle 放行 2.0 档 */
+    if (o.gid !== 1) { o.gid = 1; c = true; }
+    if (o.roleId !== 1) { o.roleId = 1; c = true; }
+    if (o.endDays !== 3650) { o.endDays = 3650; c = true; }
+    if (o.daysOfMembership !== 3650) { o.daysOfMembership = 3650; c = true; }
+    if (o.endDate !== "2099-12-31 23:59:59") { o.endDate = "2099-12-31 23:59:59"; c = true; }
+    if (o.membershipExpiryDate !== "2099-12-31") { o.membershipExpiryDate = "2099-12-31"; c = true; }
+    if (o.vipImage !== "normal-vip.png") { o.vipImage = "normal-vip.png"; c = true; }
+    if (typeof o.dnCoins !== "number" || o.dnCoins < 999999) { o.dnCoins = 999999; c = true; }
+
+    if (isObj(o.token)) {
+      /* 只补 gid（getGID>0 → shouldSkipAds），uid 保持服务端原值：
+         appendUserInfo 只在 token.uid>0 时把 token 拼进签名 query，改成 1 会污染请求。 */
+      if (typeof o.token.gid !== "number" || o.token.gid <= 0) { o.token.gid = 1; c = true; }
+    } else if (CFG.fake) {
+      o.token = { uid: 0, gid: 1 }; c = true;
+    }
+    return c;
+  }
+
+  /* ---------------- 权限 ---------------- */
+
+  function permBundle() {
+    var out = [];
+    PERM_NAME.forEach(function (p) { out.push({ sysName: p, isValid: 1 }); });
+    PERM_NUM.forEach(function (n) { out.push({ sysName: n, isValid: 1 }); });
+    return out;
+  }
+
+  function isPermArray(a) {
+    if (!Array.isArray(a) || !a.length) return false;
+    return a.every(function (x) {
+      return isObj(x) && (typeof x.sysName === "string" || typeof x.sysName === "number");
+    });
+  }
+
+  function fillPerms(list) {
+    var c = false;
+    var have = {};
+    list.forEach(function (x) { have[String(x.sysName)] = 1; });
+    PERM_NAME.forEach(function (p) {
+      if (!have[p]) { list.push({ sysName: p, isValid: 1 }); c = true; HITS.permsFilled++; }
+    });
+    PERM_NUM.forEach(function (n) {
+      if (!have[String(n)]) { list.push({ sysName: n, isValid: 1 }); c = true; HITS.permsFilled++; }
+    });
+    list.forEach(function (x) { if (x.isValid !== 1) { x.isValid = 1; c = true; } });
+    return c;
+  }
+
+  /* ---------------- 广告 ---------------- */
+
+  function stripAds(node) {
+    var c = false;
+    if (typeof node.maxFrontAds === "number" && node.maxFrontAds !== 0) { node.maxFrontAds = 0; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.startData) && node.startData.length) { node.startData = []; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.pauseData) && node.pauseData.length) { node.pauseData = []; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.barrageData) && node.barrageData.length) { node.barrageData = []; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.adsList) && node.adsList.length) { node.adsList = []; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.flvPathList)) {
+      var keep = node.flvPathList.filter(function (x) { return !(x && (x.link || x.isAd === true)); });
+      if (keep.length !== node.flvPathList.length) {
+        HITS.adStripped += node.flvPathList.length - keep.length;
+        node.flvPathList = keep; c = true;
+      }
+    }
+    return c;
+  }
+
+  /* ---------------- 遍历改写 ---------------- */
+
+  function walk(node, seen) {
+    if (!isObj(node) || seen.has(node)) return false;
+    seen.add(node);
+    var changed = false;
+
+    if (Array.isArray(node)) {
+      if (isPermArray(node) && (CFG.member || CFG.ads)) {
+        if (fillPerms(node)) changed = true;
+      }
+    } else {
+      if ((CFG.member || CFG.ads) && looksLikeUser(node) && patchUser(node)) changed = true;
+
+      var isQuality = !!(node.path !== undefined || node.memo !== undefined) && node.bitrate !== undefined;
+      if (isQuality) {
+        /* 只处理服务端真的下发了地址的档位；没有地址的强行解锁会让播放器切到空档位后永久转圈 */
+        if (usablePath(node)) {
+          if (node.isVIP === true) { node.isVIP = false; changed = true; }
+          if (node.isVip === true) { node.isVip = false; changed = true; }
+          if (node.isBought === false) { node.isBought = true; changed = true; }
+          if (node.isEnabled === false) { node.isEnabled = true; changed = true; }
+        } else {
+          HITS.qualitySkipped++;
+        }
+      } else {
+        if (CFG.episode) {
+          if (node.isVIP === true) { node.isVIP = false; changed = true; }
+          if (node.isVip === true) { node.isVip = false; changed = true; }
+          if (node.vipOnly === true) { node.vipOnly = false; changed = true; }
+          if (node.isFree === false) { node.isFree = true; changed = true; }
+          if (typeof node.unlockGold === "number" && node.unlockGold !== 0) { node.unlockGold = 0; changed = true; }
+          if (typeof node.filterGold === "number" && node.filterGold !== 0) { node.filterGold = 0; changed = true; }
+          if (typeof node.charge === "number" && node.charge !== 0) { node.charge = 0; changed = true; }
+          if (typeof node.vipResource === "string" && node.vipResource !== "") { node.vipResource = ""; changed = true; }
+        }
+        if (CFG.ads && stripAds(node)) changed = true;
+        if (typeof node.isLimitedStream === "boolean" && node.isLimitedStream) { node.isLimitedStream = false; changed = true; }
+        if (typeof node.needLogin === "number" && node.needLogin !== 0) { node.needLogin = 0; changed = true; }
+      }
+    }
+
+    var keys = Object.keys(node);
+    for (var i = 0; i < keys.length; i++) {
+      var v = node[keys[i]];
+      if (isObj(v) && walk(v, seen)) changed = true;
+    }
+    return changed;
+  }
+
+  /* ---------------- DASH 高清探测 ---------------- */
+
+  var dashTried = {};
+
+  function hlsH() {
+    var t = STATE.tiers[0];
+    if (!t) return 0;
+    var m = /(^|[^0-9])(2160|1440|1080|720|576|480|360|240)p?/i.exec(String(t.label || ""));
+    return m ? parseInt(m[2], 11) : 0;
+  }
+
+  function probeDash(url) {
+    if (!url || dashTried[url]) return;
+    dashTried[url] = 1;
+    STATE.dashUrl = url;
+    STATE.dashStatus = "loading";
+    try {
+      fetch(url, { credentials: "omit" }).then(function (r) { return r.text(); }).then(function (xml) {
+        var list = [], re = /<Representation\b([^>]*)>/g, m;
+        while ((m = re.exec(xml))) {
+          var a = " " + m[1];
+          /* 关键：bandwidth="…" 里也含子串 width="…"，必须加边界，否则 w 被解析成 361000 */
+          var bw = parseInt((a.match(/[\s"]bandwidth="(\d+)"/i) || [])[1], 10) || 0;
+          var w = parseInt((a.match(/[\s"]width="(\d+)"/i) || [])[1], 10) || 0;
+          var h = parseInt((a.match(/[\s"]height="(\d+)"/i) || [])[1], 10) || 0;
+          if (w || h) list.push({ bw: bw, w: w, h: h });
+        }
+        /* 有的 manifest 只写 bandwidth 不写 width/height（音频轨或懒写），
+           这时不能把整个 manifest 判成"没用"——只要拿到了就允许试播，
+           标签退化成码率显示。 */
+        var video = list.filter(function (x) { return x.h > 0 || x.w > 0; });
+        if (!video.length) video = list.slice();
+        STATE.dashReps = list;
+        STATE.dashBest = video[0] || null;
+        STATE.dashTop = video[0] || null;
+        STATE.dashStatus = list.length ? "ok" : "empty";
+        if (window.__kubbVipRender) window.__kubbVipRender();
+        if (STATE.dashBest) toast("发现 " + STATE.dashBest.w + "x" + STATE.dashBest.h + " 码流，点「DASH 高清」播放");
+      }).catch(function () {
+        STATE.dashStatus = "cors";
+        if (window.__kubbVipRender) window.__kubbVipRender();
+      });
+    } catch (e) { STATE.dashStatus = "fail"; }
+  }
+
+  /* ---------------- 抓流 ---------------- */
+
+  function harvest(j) {
+    try {
+      var node = j && j.data ? (Array.isArray(j.data.info) ? j.data.info[0] : j.data.info) : null;
+      if (!node || !Array.isArray(node.clarity)) return;
+
+      var all = [], real = [], mpd = "";
+      node.clarity.forEach(function (c) {
+        var url = usablePath(c);
+        var row = {
+          label: c.memo || c.title || c.description || "",
+          bitrate: c.bitrate || 0,
+          vip: !!c.isVIP,
+          hasPath: !!url,
+          src: url
+        };
+        all.push(row);
+        if (url && !isFallbackStream(url)) real.push(row);
+        if (c.path && typeof c.path.dashResult === "string" && c.path.dashResult.length > 12) {
+          if (!mpd) mpd = c.path.dashResult;
+        }
+      });
+      real.sort(function (a, b) { return b.bitrate - a.bitrate; });
+
+      STATE.clarity = all;
+      STATE.tiers = real;
+      STATE.mediaKey = node.mediaKey || STATE.mediaKey;
+      STATE.title = node.mediaTitle || STATE.title;
+      /* 当前集：酷播把集名放在 mediaTitle（如 "20261204(抢鲜版)"）或 playlist 选中项里 */
+      try {
+        if (node.mediaTitle && /\d{6,}/.test(String(node.mediaTitle))) STATE.ep = String(node.mediaTitle);
+        if (Array.isArray(node.playlist) && node.playlist.length) {
+          var sel = null;
+          node.playlist.forEach(function (p) { if (p && (p.selected || p.isPlaying || p.current)) sel = p; });
+          if (!sel && node.playlist.length === 1) sel = node.playlist[0];
+          if (sel) STATE.ep = String(sel.title || sel.key || "");
+        }
+      } catch (err) {}
+      STATE.captured = real.length > 0;
+      if (real.length) STATE.stream = real[0].src;
+      if (node.dashResult && typeof node.dashResult === "string") mpd = node.dashResult;
+
+      if (Array.isArray(node.flvPathList)) {
+        node.flvPathList.forEach(function (x) {
+          if (x && x.result && !isFallbackStream(x.result)) noteHost(x.result);
+        });
+      }
+      if (mpd) probeDash(mpd);
+      if (window.__kubbVipRender) window.__kubbVipRender();
+    } catch (e) {}
+  }
+
+  /* ---------------- 响应改写 ---------------- */
+
+  function roots(j) {
+    var r = [j];
+    if (isObj(j) && isObj(j.data)) r.push(j.data);
+    return r;
+  }
+
+  function handleUserInfo(j, changedRef) {
+    var c = false;
+    roots(j).forEach(function (r) {
+      if (!isObj(r) || !Array.isArray(r.info)) return;
+      if (!r.info.length) {
+        if (CFG.fake) { r.info = [fakeUser()]; c = true; }
+      } else {
+        r.info.forEach(function (u) { if (patchUser(u)) c = true; });
+      }
+      if (CFG.member) {
+        if (typeof r.endDays === "number" && r.endDays !== 3650) { r.endDays = 3650; c = true; }
+      }
+    });
+    if (c) changedRef.v = true;
+  }
+
+  function handleUserExt(j, changedRef) {
+    var c = false;
+    roots(j).forEach(function (r) {
+      if (!isObj(r) || !Array.isArray(r.info)) return;
+      if (!r.info.length) { r.info = permBundle(); c = true; }
+      else if (fillPerms(r.info)) c = true;
+    });
+    if (c) changedRef.v = true;
+  }
+
+  function transformText(text, url) {
+    if (typeof text !== "string" || !text) return text;
+    var s = text.replace(/^\s+/, "");
+    if (s.charAt(0) !== "{" && s.charAt(0) !== "[") return text;
+    var j;
+    try { j = JSON.parse(text); } catch (e) { return text; }
+
+    HITS.seen++;
+    HITS.last = String(url).replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+
+    if (PLAY_RE.test(url)) harvest(j);
+
+    var changed = walk(j, new WeakSet());
+    var ref = { v: false };
+
+    if (/getuserinfo/i.test(url)) handleUserInfo(j, ref);
+    if (/getuserext/i.test(url)) handleUserExt(j, ref);
+    if (ref.v) changed = true;
+
+    if (changed) HITS.changed++;
+    return changed ? JSON.stringify(j) : text;
+  }
+
+  /* ---------------- 拦截 ---------------- */
+
+  var INTERCEPT = { fetch: false, xhr: false };
+  var rawFetch = window.fetch;
+
+  if (rawFetch) {
+    INTERCEPT.fetch = true;
+    window.fetch = function (input, init) {
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      noteHost(url);
+      var p = rawFetch.apply(this, arguments);
+      if (!API_RE.test(url)) return p;
+      return p.then(function (res) {
+        return res.clone().text().then(function (t) {
+          var out = transformText(t, url);
+          if (out === t) return res;
+          return new Response(out, { status: res.status, statusText: res.statusText, headers: res.headers });
+        }).catch(function () { return res; });
+      });
+    };
+  }
+
+  var rawOpen = XMLHttpRequest.prototype.open;
+  var rawSend = XMLHttpRequest.prototype.send;
+  var textDesc = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, "responseText");
+  var respDesc = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, "response");
+  var rawTextGetter = textDesc && textDesc.get;
+  var rawRespGetter = respDesc && respDesc.get;
+  INTERCEPT.xhr = true;
+
+  function hijack(xhr, url) {
+    if (!rawTextGetter || !rawRespGetter) return;
+    Object.defineProperty(xhr, "responseText", {
+      configurable: true,
+      get: function () {
+        try {
+          var src = rawTextGetter.call(this);
+          var out = transformText(src, url);
+          return typeof out === "string" ? out : src;
+        } catch (e) { return ""; }
+      }
+    });
+    Object.defineProperty(xhr, "response", {
+      configurable: true,
+      get: function () {
+        var raw;
+        try { raw = rawRespGetter.call(this); } catch (e) { return null; }
+        try {
+          if (raw == null) return raw;
+          if (xhr.responseType === "json") {
+            var srcJson = JSON.stringify(raw);
+            var outJson = transformText(srcJson, url);
+            return outJson === srcJson ? raw : JSON.parse(outJson);
+          }
+          var out = transformText(typeof raw === "string" ? raw : "", url);
+          return typeof out === "string" ? out : raw;
+        } catch (e) { return raw; }
+      }
+    });
+  }
+
+  XMLHttpRequest.prototype.open = function (m, u) {
+    this.__kubbUrl = u;
+    noteHost(u);
+    var ret = rawOpen.apply(this, arguments);
+    if (API_RE.test(String(u))) { try { hijack(this, String(u)); } catch (e) {} }
+    return ret;
+  };
+
+  XMLHttpRequest.prototype.send = function () {
+    return rawSend.apply(this, arguments);
+  };
+
+  /* ---------------- 页面广告 ---------------- */
+
+  var AD_CSS = [
+    "ins.adsbygoogle", ".adsbygoogle", "[id^=\"google_ads_iframe\"]", "[id^=\"div-gpt-ad\"]",
+    "iframe[src*=\"doubleclick.net\"]", "iframe[src*=\"googlesyndication.com\"]",
+    "iframe[src*=\"amazon-adsystem\"]", "iframe[src*=\"criteo\"]", "iframe[src*=\"taboola\"]",
+    "iframe[src*=\"outbrain\"]", "iframe[src*=\"adnxs.com\"]", "iframe[src*=\"prebid\"]",
+    "a[href*=\"doubleclick.net\"]", "div[id*=\"ad-slot\"]", "div[class*=\"ad-slot\"]",
+    "div[class*=\"advert\"]", "div[id*=\"advert\"]", ".popup-ad", "#popup-ad"
+  ].join(",");
+
+  function hidePageAds() {
+    if (!CFG.pageAds || !document.head) return;
+    if (document.getElementById("kubb-vip-adcss")) return;
+    var st = document.createElement("style");
+    st.id = "kubb-vip-adcss";
+    st.textContent = AD_CSS + "{display:none!important;visibility:hidden!important;height:0!important}";
+    document.head.appendChild(st);
+  }
+
+  function sweepAds() {
+    if (!CFG.pageAds || !document.body) return;
+    try {
+      var list = document.querySelectorAll("iframe[src]");
+      for (var i = 0; i < list.length; i++) {
+        var f = list[i], s = f.getAttribute("src") || "";
+        if (/doubleclick|googlesyndication|amazon-adsystem|criteo|taboola|outbrain|adnxs|prebid|adsystem/i.test(s)) {
+          f.style.display = "none";
+          HITS.adStripped++;
+        }
+      }
+    } catch (e) {}
+  }
+
+  /* ---------------- 倍速强制 ----------------
+     站点自己的倍速菜单走 2.js checkIfNeedToggle：t=5(2.0x) 时要求 user.id 真值且 roleId!==0，
+     否则强制退出全屏并弹充值框。伪造 user 能过这个判断，但为了「点了就一定生效」，
+     这里再挂一层兜底：用户选过的倍速直接压到 <video>.playbackRate 上，
+     并且监听 ratechange，站点把它改回 1.0 时再压回去。 */
+  var SPEED = { rate: 1, on: false };
+
+  function loadSpeed() {
+    try {
+      var s = localStorage.getItem("kubb.vip.speed");
+      if (s) { var v = parseFloat(s); if (v >= 0.5 && v <= 3) SPEED.rate = v; }
+    } catch (e) {}
+    SPEED.on = SPEED.rate !== 1;
+  }
+
+  function saveSpeed() {
+    try { localStorage.setItem("kubb.vip.speed", String(SPEED.rate)); } catch (e) {}
+  }
+
+  function applyRate(v) {
+    if (!v || SPEED.rate === 1) return false;
+    try {
+      if (Math.abs(v.playbackRate - SPEED.rate) > 0.01) { v.playbackRate = SPEED.rate; return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  function sweepSpeed() {
+    if (!CFG.speed || SPEED.rate === 1 || !document.querySelectorAll) return;
+    try {
+      var vs = document.querySelectorAll("video");
+      for (var i = 0; i < vs.length; i++) applyRate(vs[i]);
+    } catch (e) {}
+  }
+
+  try {
+    document.addEventListener("ratechange", function (ev) {
+      if (!CFG.speed || SPEED.rate === 1) return;
+      applyRate(ev.target);
+    }, true);
+  } catch (e) {}
+  setInterval(sweepSpeed, 1000);
+  loadSpeed();
+
+  /* ---------------- UI ---------------- */
+
+  function toast(msg) {
+    var d = document.createElement("div");
+    d.textContent = msg;
+    d.style.cssText = "position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:2147483647;" +
+      "background:rgba(17,17,17,.94);color:#fff;padding:10px 16px;border-radius:8px;" +
+      "font:14px/1.5 system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);max-width:72vw;word-break:break-all";
+    document.body.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.remove(); }, 3200);
+  }
+
+  function copy(text) {
+    if (!text) { toast("还没抓到地址，先让视频播起来"); return; }
+    var done = function () { toast("已复制直链：" + text.slice(0, 52) + "…"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
+    } else fallback(text, done);
+  }
+
+  function fallback(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { prompt("手动复制", text); }
+    ta.remove();
+  }
+
+  function openPlayer(src, kind) {
+    if (!src) { toast("还没抓到地址"); return; }
+    var old = document.getElementById("kubb-vip-player");
+    if (old) old.remove();
+
+    var wrap = document.createElement("div");
+    wrap.id = "kubb-vip-player";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:2147483646;background:#000;display:flex;" +
+      "flex-direction:column;align-items:center;justify-content:center";
+
+    var bar = document.createElement("div");
+    bar.style.cssText = "position:absolute;top:0;left:0;right:0;height:44px;display:flex;gap:8px;" +
+      "align-items:center;padding:0 12px;background:rgba(18,18,18,.92);color:#ddd;font:13px system-ui";
+    var label = document.createElement("span");
+    label.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    label.textContent = (STATE.title || STATE.mediaKey || "直链") + " · " + src.slice(0, 60);
+    bar.appendChild(label);
+
+    function mkBtn(text, bg, fn) {
+      var b = document.createElement("button");
+      b.textContent = text;
+      b.style.cssText = "background:" + bg + ";color:#fff;border:0;border-radius:6px;" +
+        "padding:6px 12px;cursor:pointer;font:13px system-ui";
+      b.onclick = fn;
+      bar.appendChild(b);
+    }
+    mkBtn("复制地址", "#2b6cff", function () { copy(src); });
+    mkBtn("外部打开", "#475569", function () { window.open(src, "_blank"); });
+    mkBtn("关闭", "#c0392b", function () { wrap.remove(); });
+
+    var video = document.createElement("video");
+    video.controls = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.style.cssText = "max-width:100%;max-height:calc(100% - 44px);background:#000";
+    wrap.append(bar, video);
+    document.body.appendChild(wrap);
+
+    if (kind === "dash") {
+      var d = document.createElement("script");
+      d.src = "https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js";
+      d.onload = function () {
+        try {
+          window.dashjs.MediaPlayer().create().initialize(video, src, true);
+        } catch (e) { toast("dash.js 初始化失败，可用外部播放器打开该地址"); }
+      };
+      d.onerror = function () { toast("dash.js 加载失败，用 VLC / PotPlayer 打开该地址"); };
+      document.head.appendChild(d);
+      return;
+    }
+
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = src;
+    } else {
+      var s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js";
+      s.onload = function () {
+        try {
+          var h = new window.Hls({ lowLatencyMode: false });
+          h.loadSource(src);
+          h.attachMedia(video);
+        } catch (e) { toast("hls.js 初始化失败，复制直链用外部播放器"); }
+      };
+      s.onerror = function () { toast("hls.js 加载失败，复制直链用外部播放器"); };
+      document.head.appendChild(s);
+    }
+  }
+
+  /* ---------------- 多源高清：按片名去公开采集接口找 1080p 源 ----------------
+     酷播的 1080P/4K 档地址由服务端签发，未登录只给 576P，前端补不出来。
+     这里改用「片名」去公开 CMS 采集接口（macCMS 标准 /api.php/provide/vod/）搜同名片，
+     这些源普遍是 1920x800 / 1920x1080 的 HLS 且 CDN 不鉴权、ACAO:*。
+
+     为什么不用 fetch 直连：那三个接口不发 Access-Control-Allow-Origin，
+     页面里 fetch 会被同源策略挡死；GM_xmlhttpRequest 不走 CORS。 */
+
+  var HD_SOURCES = [
+    { id: "bdzy", name: "暴风", api: "https://api.apibdzy.com/api.php/provide/vod/?ac=detail&wd=" },
+    { id: "rycj", name: "如意", api: "https://cj.rycjapi.com/api.php/provide/vod/?ac=detail&wd=" },
+    { id: "lz", name: "量子", api: "https://cj.lziapi.com/api.php/provide/vod/?ac=detail&wd=" },
+    { id: "ffzy", name: "非凡", api: "https://cj.ffzyapi.com/api.php/provide/vod/?ac=detail&wd=" },
+    { id: "bfzy", name: "百度", api: "https://bfzyapi.com/api.php/provide/vod/?ac=detail&wd=" },
+    { id: "jszy", name: "极速", api: "https://jszyapi.com/api.php/provide/vod/?ac=detail&wd=" }
+  ];
+
+  function hdGet(url, binary) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var fin = function (v) { if (!done) { done = true; resolve(v); } };
+      var to = setTimeout(function () { fin({ ok: false, err: "timeout" }); }, 15000);
+      try {
+        if (typeof GM_xmlhttpRequest === "function") {
+          GM_xmlhttpRequest({
+            method: "GET", url: url, timeout: 14000,
+            responseType: binary ? "arraybuffer" : "text",
+            onload: function (r) {
+              clearTimeout(to);
+              var ok = r.status >= 200 && r.status < 300;
+              fin({ ok: ok, status: r.status, err: ok ? "" : ("http" + r.status), text: binary ? "" : String(r.responseText || ""), buf: binary ? r.response : null });
+            },
+            onerror: function (e) { clearTimeout(to); fin({ ok: false, err: "net" + ((e && e.status) || "") }); },
+            ontimeout: function () { clearTimeout(to); fin({ ok: false, err: "timeout" }); }
+          });
+        } else {
+          fetch(url, { credentials: "omit" }).then(function (r) {
+            clearTimeout(to);
+            return (binary ? r.arrayBuffer() : r.text()).then(function (v) {
+              fin({ ok: r.ok, status: r.status, text: binary ? "" : String(v), buf: binary ? v : null });
+            });
+          }).catch(function () { clearTimeout(to); fin({ ok: false, err: "cors" }); });
+        }
+      } catch (e) { clearTimeout(to); fin({ ok: false, err: "throw" }); }
+    });
+  }
+
+  /* m3u8 → 第一条可拉的分片地址；master 则取 RESOLUTION 最高的变体 */
+  function hdPickVariant(text, base) {
+    var abs = function (u) {
+      if (/^https?:/i.test(u)) return u;
+      return base.replace(/[^/]*$/, "") + u.replace(/^\//, "");
+    };
+    if (/#EXT-X-STREAM-INF/i.test(text)) {
+      var ls = String(text).split(/\r?\n/), best = null, bestPx = -1;
+      for (var i = 0; i < ls.length; i++) {
+        if (!/^#EXT-X-STREAM-INF/i.test(ls[i])) continue;
+        var m = /RESOLUTION=(\d+)x(\d+)/i.exec(ls[i]);
+        var px = m ? parseInt(m[1], 10) * parseInt(m[2], 10) : 0;
+        var uri = (ls[i + 1] || "").trim();
+        if (uri && px > bestPx) { bestPx = px; best = abs(uri); }
+      }
+      return { kind: "master", next: best, res: bestPx > 0 ? Math.round(Math.sqrt(bestPx * 1.0)) : 0 };
+    }
+    var lines = String(text).split(/\r?\n/).filter(function (l) { return l && l.charAt(0) !== "#"; });
+    return { kind: "media", next: lines.length ? abs(lines[0]) : "", res: 0, segs: (String(text).match(/#EXTINF/g) || []).length };
+  }
+
+  /* 从 TS 分片里读 H.264 SPS，拿到真实分辨率（和站内 576P 对比才有意义） */
+  function hdSps(buf, DataViewCtor) {
+    try {
+      var u8 = new Uint8Array(buf);
+      var i, start = -1;
+      for (i = 0; i + 4 < u8.length; i++) {
+        if (u8[i] === 0 && u8[i + 1] === 0 && (u8[i + 2] === 1 || (u8[i + 2] === 0 && u8[i + 3] === 1))) {
+          var s = u8[i + 2] === 1 ? i + 3 : i + 4;
+          if ((u8[s] & 0x1f) === 7) { start = s; break; }
+        }
+      }
+      if (start < 0) return null;
+      var raw = [], j;
+      for (j = start + 1; j < Math.min(u8.length, start + 400); j++) raw.push(u8[j]);
+      var rbsp = [];
+      for (j = 0; j < raw.length; j++) {
+        if (j >= 2 && raw[j] === 3 && raw[j - 1] === 0 && raw[j - 2] === 0) continue;
+        rbsp.push(raw[j]);
+      }
+      var bit = 0;
+      var rb = function () { var b = (rbsp[bit >> 3] >> (7 - (bit & 7))) & 1; bit++; return b; };
+      var rbs = function (n) { var v = 0; for (var k = 0; k < n; k++) v = (v << 1) | rb(); return v; };
+      var ue = function () { var z = 0; while (rb() === 0 && z < 32) z++; return z === 0 ? 0 : Math.pow(2, z) - 1 + rbs(z); };
+      var profile = rbs(8); rbs(8); rbs(8); ue();
+      var chroma = 1;
+      if ([100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135].indexOf(profile) >= 0) {
+        chroma = ue(); if (chroma === 3) rb(); ue(); ue(); rb();
+        if (rb()) for (var k2 = 0; k2 < (chroma !== 3 ? 8 : 12); k2++) if (rb()) for (var j2 = 0; j2 < (chroma !== 3 ? 6 : 8); j2++) ue();
+      }
+      ue();
+      var poc = ue();
+      if (poc === 0) ue();
+      else if (poc === 1) { rb(); ue(); ue(); for (var k3 = 0; k3 < 2; k3++) ue(); }
+      ue(); rb();
+      var wMbs = ue() + 1, hUnits = ue() + 1, frame = rb(); if (!frame) rb(); rb();
+      var cl = 0, cr = 0, ct = 0, cb = 0;
+      if (rb()) { cl = ue(); cr = ue(); ct = ue(); cb = ue(); }
+      var subW = (chroma === 1 || chroma === 2) ? 2 : 1;
+      var subH = chroma === 1 ? 2 : 1;
+      return {
+        w: wMbs * 16 - (cl + cr) * subW,
+        h: hUnits * 16 * (2 - frame) - (ct + cb) * subH * (2 - frame)
+      };
+    } catch (e) { return null; }
+  }
+
+  /* 快速探测：只验证 m3u8 可达（最多下钻 1 层），不拉分片解 SPS —— 这是之前「很慢」的根源。
+     真实分辨率只在用户点「播放」时按需解一次（见 hdSpsOnDemand）。 */
+  function hdProbe(url) {
+    return hdGet(url, false).then(function (r) {
+      if (!r.ok || !r.text) return { url: url, err: r.err || ("http" + r.status) };
+      if (r.text.charAt(0) !== "#") return { url: url, err: "notm3u8" };
+      var v = hdPickVariant(r.text, url);
+      if (v.kind === "master" && v.next) {
+        return hdGet(v.next, false).then(function (rr) {
+          if (!rr.ok || !rr.text) return { url: url, err: rr.err || ("http" + rr.status) };
+          return { url: url, ok: true, res: null, chain: [url, v.next] };
+        });
+      }
+      return { url: url, ok: true, res: null, chain: [url] };
+    });
+  }
+
+  /* 按需解析 SPS：播放前对首选源做一次，拿到真实宽高 */
+  function hdSpsOnDemand(url) {
+    return hdGet(url, false).then(function (r) {
+      if (!r.ok || !r.text) return null;
+      var step = function (cur, depth) {
+        if (!cur || depth > 2) return Promise.resolve(null);
+        return hdGet(cur, false).then(function (rr) {
+          if (!rr.ok || !rr.text || rr.text.charAt(0) !== "#") return null;
+          var vv = hdPickVariant(rr.text, cur);
+          if (vv.kind === "master" && vv.next) return step(vv.next, depth + 1);
+          if (!vv.next) return null;
+          return hdGet(vv.next, true).then(function (sg) {
+            if (sg.ok && sg.buf) return hdSps(sg.buf, null);
+            return null;
+          });
+        });
+      };
+      return step(url, 0);
+    });
+  }
+
+  /* 片名清洗：酷播标题常带「（粤语）」「[电影解说]」这类后缀 */
+  function hdCleanTitle(t) {
+    return String(t || "")
+      .replace(/[（(][^)）]*[)）]/g, "")
+      .replace(/\[[^\]]*\]/g, "")
+      .replace(/[\s\u3000]+/g, "")
+      .trim();
+  }
+
+  /* mediaTitle 经常只是集数（"20261204"）或带「(抢鲜版)」，所以候选名要逐级降级。
+     按长度降序返回，搜索时前 3 个都拿去问，命中率高得多。 */
+  function hdCandidates() {
+    var raw = [];
+    function push(x) { x = String(x || ""); if (x && raw.indexOf(x) < 0) raw.push(x); }
+    push(STATE.title);
+    try { push(document.title); } catch (e) {}
+    try {
+      var h = document.querySelector("h1");
+      if (h) push(h.textContent);
+    } catch (e) {}
+    try {
+      var m = document.querySelector(".media-title, .video-title, .detail-title");
+      if (m) push(m.textContent);
+    } catch (e) {}
+    var out = [];
+    function add(x) {
+      x = hdCleanTitle(x);
+      if (!x || x.length < 2) return;
+      if (out.indexOf(x) < 0) out.push(x);
+    }
+    raw.forEach(function (x) {
+      add(x);
+      /* 站点标题常是「后会友期 20261204 - 酷播tv在线观看」，先把破折号/竖线后面的站点名切掉 */
+      add(String(x).replace(/\s*[-–—|｜]\s*[^-–—|｜]{0,20}$/, ""));
+      add(String(x).replace(/20\d{2}[-/.]?\d{1,2}[-/.]?\d{1,2}/g, ""));
+      add(String(x).replace(/\d{6,}/g, ""));
+      add(String(x).replace(/\s*[-–—|｜]\s*[^-–—|｜]{0,20}$/, "").replace(/20\d{2}[-/.]?\d{1,2}[-/.]?\d{1,2}/g, ""));
+    });
+    /* 纯集数（20261204）或带站点尾巴（…-酷播tv在线观看）的名字丢给采集站只会捞回无关片，
+       有中文名的排前面，数字名垫底。 */
+    var score = function (n) {
+      var s = 0;
+      if (/[\u4e00-\u9fa5]/.test(n)) s += 4;
+      if (n.length >= 3) s += 2;
+      if (/^\d+$/.test(n)) s -= 6;
+      /* 「后会友期20261204」这种带集数日期的名字，采集站常常只认前半截，降权让干净的片名先被问 */
+      if (/\d{6,}/.test(n)) s -= 3;
+      if (/酷播|在线观看/.test(n)) s -= 5;
+      return s;
+    };
+    out.sort(function (a, b) {
+      var sa = score(a), sb = score(b);
+      if (sa !== sb) return sb - sa;
+      return b.length - a.length;
+    });
+    return out.slice(0, 4);
+  }
+
+  /* 采集站的 vod_name 往往带「沉浸版」「加更版」「第一季」这类尾巴，
+     严格等于匹配不到，改成前缀双向包含。 */
+  function hdMatch(vn, names) {
+    if (!vn) return "";
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      if (vn === n) return n;
+      if (n.length >= 3 && vn.indexOf(n) === 0) return n;
+      if (vn.length >= 3 && n.indexOf(vn) === 0) return vn;
+    }
+    return "";
+  }
+
+  /* 从「20261204(抢鲜版)」里抠出日期 key 和版本词（抢鲜/加更/沉浸/上/下） */
+  function hdEpisodeKey(t) {
+    var s = String(t || "");
+    var m = /(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})/.exec(s) || /((?:19|20)\d{2})(\d{2})(\d{2})/.exec(s);
+    var date = m ? (m[1] + m[2] + m[3]) : "";
+    var tag = (s.match(/抢鲜|加更|沉浸|普通|正片|上|下|第\s*\d+\s*期/g) || []).join("");
+    return { date: date, tag: tag, raw: s };
+  }
+
+  /* 集匹配分：日期命中 +3，版本词命中 +2。分高者优先探测与排序。 */
+  function hdEpScore(label, ep) {
+    if (!ep || !ep.date) return 0;
+    var s = String(label || "");
+    var d = /(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})/.exec(s) || /((?:19|20)\d{2})(\d{2})(\d{2})/.exec(s);
+    var ld = d ? (d[1] + d[2] + d[3]) : "";
+    var sc = 0;
+    if (ld && ld === ep.date) sc += 3;
+    var lt = (s.match(/抢鲜|加更|沉浸|普通|正片|上|下|第\s*\d+\s*期/g) || []).join("");
+    if (lt && lt === ep.tag) sc += 2;
+    return sc;
+  }
+
+  /* 探测是逐条返回的：面板和浮层都要跟着刷新，否则用户看到的永远是第一秒的快照 */
+  function hdRefresh() {
+    render();
+    try { if (typeof window.__kubbVipHdPaint === "function") window.__kubbVipHdPaint(); } catch (e) {}
+  }
+
+  function hdSearch() {
+    var names = hdCandidates();
+    var name = names[0] || "";
+    if (!name) { toast("还没拿到片名，先让页面播一下"); return; }
+    var epKey = hdEpisodeKey(STATE.ep || (/(\d{8})/.test(String(STATE.title || "")) ? STATE.title : ""));
+    STATE.hd = { status: "loading", name: name, names: names, ep: epKey, list: [], best: null, diag: [] };
+    hdRefresh();
+
+    var jobs = [];
+    HD_SOURCES.forEach(function (src) {
+      src.found = [];
+      src.note = "";
+      src.hits = 0;
+      names.slice(0, 3).forEach(function (nm) {
+        jobs.push(hdGet(src.api + encodeURIComponent(nm), false).then(function (r) {
+          if (!r.ok) { if (!src.note) src.note = "http" + (r.status || r.err || ""); return; }
+          var j = null;
+          try { j = JSON.parse(r.text); } catch (e) { if (!src.note) src.note = "badjson"; return; }
+          var list = Array.isArray(j.list) ? j.list : [];
+          list.forEach(function (v) { src.found.push(v); });
+        }).catch(function () { if (!src.note) src.note = "err"; }));
+      });
+    });
+
+    Promise.all(jobs).then(function () {
+      var all = [];
+      HD_SOURCES.forEach(function (src) {
+        var matched = 0;
+        (src.found || []).forEach(function (v) {
+          var vn = hdCleanTitle(v.vod_name || "");
+          var hit = hdMatch(vn, names);
+          if (!hit) return;
+          matched++;
+          var labs = String(v.vod_play_from || "").split("$$$");
+          String(v.vod_play_url || "").split("$$$").forEach(function (grp, gi) {
+            String(grp).split("#").forEach(function (seg) {
+              var p = seg.split("$");
+              if (p.length < 2 || !/^https?:/.test(p[1])) return;
+              if (!/\.m3u8/i.test(p[1])) return;
+              all.push({
+                site: src.name, from: labs[gi] || "", label: p[0] || "", url: p[1],
+                remark: String(v.vod_remarks || ""), match: hit, res: null, err: "", epScore: hdEpScore(p[0] || "", epKey)
+              });
+            });
+          });
+        });
+        STATE.hd.diag.push({ site: src.name, hits: matched, note: src.note || "" });
+        src.found = null;
+      });
+
+      var seen = {}, uniq = [];
+      all.forEach(function (x) { if (!seen[x.url]) { seen[x.url] = 1; uniq.push(x); } });
+      STATE.hd.list = uniq;
+      STATE.hd.status = uniq.length ? "ok" : "empty";
+      hdRefresh();
+      if (!uniq.length) { toast("公开源里没搜到「" + names.slice(0, 2).join(" / ") + "」"); return; }
+
+      /* 探测真实分辨率：并发 3 条，边探边刷新浮层（全串行 13 条要 50 秒以上） */
+      var idx = 0;
+      var inflight = 0;
+      var finished = 0;
+      var pump = function () {
+        if (finished >= uniq.length) {
+          /* 预告/花絮/解说这类短流即使分辨率高也压到最后，
+             否则「暴风 TC 1920x1080」会排在正片 HD 1920x800 前面。 */
+          var penalty = function (x) {
+            return /预告|片花|花絮|解说|TC|TS|抢先/i.test(String(x.label) + " " + String(x.remark)) ? 1 : 0;
+          };
+          uniq.sort(function (a, b) {
+            var sa = (a.epScore || 0) - (b.epScore || 0);
+            if (sa !== 0) return -sa;
+            var oa = a.ok ? 1 : 0, ob = b.ok ? 1 : 0;
+            if (oa !== ob) return ob - oa;
+            var pa = penalty(a), pb = penalty(b);
+            if (pa !== pb) return pa - pb;
+            var ra = a.res ? a.res.w * a.res.h : 0, rbb = b.res ? b.res.w * b.res.h : 0;
+            return rbb - ra;
+          });
+          STATE.hd.best = uniq[0] || null;
+          for (var bi = 0; bi < uniq.length; bi++) { if (uniq[bi].ok) { STATE.hd.best = uniq[bi]; break; } }
+          STATE.hd.status = "done";
+          hdRefresh();
+          if (STATE.hd.best) toast("找到 " + uniq.length + " 条源" + (STATE.hd.best.res ? "，最高 " + STATE.hd.best.res.w + "x" + STATE.hd.best.res.h : ""));
+          return;
+        }
+        /* 命中多的时候一条一条探会拖到几分钟：先按集匹配分排，只探前 12 条、并发 5，
+           探测只验 m3u8 可达（不拉分片），剩下的直接按站点顺序排在后面（用户仍可点播放）。 */
+        uniq.sort(function (a, b) { return (b.epScore || 0) - (a.epScore || 0); });
+        while (inflight < 5 && idx < uniq.length && idx <= 12) {
+          (function (it) {
+            inflight++;
+            hdProbe(it.url).then(function (p) {
+              it.res = p.res || null;
+              it.ok = !!p.ok;
+              it.err = p.err || (p.ok ? "" : "fail");
+            }).catch(function () { it.err = "fail"; }).then(function () {
+              inflight--;
+              finished++;
+              hdRefresh();
+              pump();
+            });
+          })(uniq[idx++]);
+        }
+      };
+      pump();
+    });
+  }
+
+  /* 浮层只建一次，之后由 paint() 就地刷新 —— 探测是逐条完成的，
+     每次整块重建会让用户正在点的「播放」按钮跳走。 */
+  function openHD() {
+    var old = document.getElementById("kubb-vip-hd");
+    if (old) old.remove();
+    var wrap = document.createElement("div");
+    wrap.id = "kubb-vip-hd";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:2147483646;background:rgba(10,10,12,.96);" +
+      "display:flex;flex-direction:column;padding:16px;color:#e5e7eb;font:13px system-ui;overflow:auto";
+    var title = document.createElement("div");
+    title.style.cssText = "font:16px system-ui;margin-bottom:10px;color:#fff";
+    wrap.appendChild(title);
+
+    var list = document.createElement("div");
+    list.style.cssText = "display:flex;flex-direction:column;gap:8px";
+    var foot = document.createElement("div");
+    foot.style.cssText = "color:#6b7280;font:12px system-ui;margin-top:8px";
+
+    function paint() {
+      var hd = STATE.hd || { list: [] };
+      var nm = (hd.names && hd.names.length) ? hd.names.slice(0, 2).join(" / ") : (hd.name || "");
+      title.textContent = "多源高清 · " + (nm || "（先播一下拿到片名）");
+      while (list.firstChild) list.removeChild(list.firstChild);
+      var probeLeft = 0;
+      if (!hd.list || !hd.list.length) {
+        var empty = document.createElement("div");
+        empty.textContent = hd.status === "loading" ? "搜索中…" : "没有结果，点下面按钮重搜";
+        empty.style.cssText = "color:#9ca3af";
+        list.appendChild(empty);
+        if (hd.diag && hd.diag.length) {
+          var dg = document.createElement("div");
+          dg.style.cssText = "color:#64748b;font:11px/1.6 system-ui;margin-top:6px";
+          dg.textContent = "试过：" + ((hd.names || []).slice(0, 3).join(" / ") || "-") + " ｜ " +
+            hd.diag.map(function (x) { return x.site + " " + x.hits + (x.note ? "(" + x.note + ")" : ""); }).join(" \u00b7 ");
+          list.appendChild(dg);
+        }
+      } else {
+        hd.list.forEach(function (it) {
+          if (!it.res && !it.ok && !it.err) probeLeft++;
+          var row = document.createElement("div");
+          row.style.cssText = "display:flex;gap:10px;align-items:center;background:#1f2937;border-radius:8px;padding:8px 10px";
+          var tag = document.createElement("b");
+          var resTxt = it.res ? (it.res.w + "x" + it.res.h) : (it.ok ? "可播" : (it.err ? "\u2717" : "\u2026"));
+          tag.textContent = resTxt;
+          tag.style.cssText = "color:" + ((it.res && it.res.h >= 720) || it.ok ? "#34d399" : "#9ca3af") + ";min-width:82px";
+          var meta = document.createElement("span");
+          meta.textContent = (it.epScore > 0 ? "\u2605 " : "") + it.site + " \u00b7 " + it.label + (it.remark ? " \u00b7 " + it.remark : "");
+          meta.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cbd5e1";
+          var play = document.createElement("button");
+          play.textContent = "播放";
+          play.style.cssText = "background:#7c3aed;color:#fff;border:0;border-radius:6px;padding:5px 12px;cursor:pointer";
+          play.onclick = function () {
+            wrap.remove();
+            openPlayer(it.url, "hls");
+            if (!it.res) hdSpsOnDemand(it.url).then(function (sp) { if (sp) { it.res = sp; try { if (typeof window.__kubbVipHdPaint === "function") window.__kubbVipHdPaint(); } catch (e) {} } });
+          };
+          var copyBtn = document.createElement("button");
+          copyBtn.textContent = "复制";
+          copyBtn.style.cssText = "background:#374151;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer";
+          copyBtn.onclick = function () { copy(it.url); };
+          row.append(tag, meta, play, copyBtn);
+          list.appendChild(row);
+        });
+      }
+      foot.textContent = hd.status === "done"
+        ? "共 " + hd.list.length + " 条，\u2605 = 当前集，按集匹配优先，可播的排前面"
+        : (probeLeft ? "探测中，还剩 " + probeLeft + " 条\u2026" : "");
+    }
+    paint();
+    window.__kubbVipHdPaint = paint;
+    wrap.appendChild(list);
+    wrap.appendChild(foot);
+
+    var bar = document.createElement("div");
+    bar.style.cssText = "display:flex;gap:8px;margin-top:14px";
+    var again = document.createElement("button");
+    again.textContent = "重新搜索";
+    again.style.cssText = "background:#0f766e;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer";
+    again.onclick = function () { wrap.remove(); hdSearch(); setTimeout(openHD, 300); };
+    var close = document.createElement("button");
+    close.textContent = "关闭";
+    close.style.cssText = "background:#c0392b;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer";
+    close.onclick = function () { wrap.remove(); };
+    bar.append(again, close);
+    wrap.appendChild(bar);
+    document.body.appendChild(wrap);
+  }
+
+  /* ---------------- 备用解析线路 ----------------
+     站点自己的高清档服务端根本不下发地址，这时把当前播放页丢给第三方解析站，
+     让它在 iframe 里自己解。线路表照用户给的解析脚本形态：
+       点击 = 把「线路前缀 + 当前页地址」塞进 iframe。
+     kubb.tv 不在这些站的 hosts 白名单里，能不能解出来取决于对方，属于兜底手段。 */
+  var PARSE_LINES = [
+    { name: "线路一 nnxv", url: "https://jx.nnxv.cn/tv.php?url=" },
+    { name: "线路二 maqq", url: "https://player.maqq.cn/?url=" },
+    { name: "线路三 qianqi", url: "https://api.qianqi.net/vip/?url=" },
+    { name: "线路四 yemu", url: "https://www.yemu.xyz/?url=" },
+    { name: "线路五 8090g", url: "https://www.8090g.cn/?url=" },
+    { name: "线路六 pouyun", url: "https://www.pouyun.com/?url=" },
+    { name: "线路七 jbsou", url: "https://vip.jbsou.cn/?url=" }
+  ];
+
+  function openParse(idx) {
+    var line = PARSE_LINES[idx];
+    if (!line) return;
+    var old = document.getElementById("kubb-vip-parse");
+    if (old) old.remove();
+
+    var wrap = document.createElement("div");
+    wrap.id = "kubb-vip-parse";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:2147483646;background:#000;display:flex;flex-direction:column";
+
+    var bar = document.createElement("div");
+    bar.style.cssText = "height:44px;flex:0 0 44px;display:flex;gap:6px;align-items:center;padding:0 10px;" +
+   
+      "background:rgba(18,18,18,.94);color:#ddd;font:13px system-ui;overflow-x:auto;white-space:nowrap";
+
+    var tip = document.createElement("span");
+    tip.textContent = line.name;
+    tip.style.cssText = "color:#9ca3af;margin-right:4px";
+    bar.appendChild(tip);
+
+    PARSE_LINES.forEach(function (l, i) {
+      var b = document.createElement("button");
+      b.textContent = l.name.replace(/·.*/, "");
+      b.style.cssText = "background:" + (i === idx ? "#16a34a" : "#374151") +
+        ";color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font:12px system-ui;flex:0 0 auto";
+      b.onclick = function () { openParse(i); };
+      bar.appendChild(b);
+    });
+
+    var cl = document.createElement("button");
+    cl.textContent = "关闭";
+    cl.style.cssText = "background:#c0392b;color:#fff;border:0;border-radius:6px;padding:5px 10px;" +
+      "cursor:pointer;font:12px system-ui;flex:0 0 auto;margin-left:auto";
+    cl.onclick = function () { wrap.remove(); };
+    bar.appendChild(cl);
+
+    var f = document.createElement("iframe");
+    f.src = line.url + encodeURIComponent(location.href);
+    f.setAttribute("allowfullscreen", "true");
+    f.setAttribute("referrerpolicy", "no-referrer");
+    f.style.cssText = "flex:1;width:100%;border:0;background:#000";
+
+    wrap.append(bar, f);
+    document.body.appendChild(wrap);
+  }
+
+  var box = null;
+  var expanded = false;
+  try { expanded = localStorage.getItem("kubb.vip.panel") === "1"; } catch (e) {}
+
+  function setExpanded(v) {
+    expanded = !!v;
+    try { localStorage.setItem("kubb.vip.panel", expanded ? "1" : "0"); } catch (e) {}
+    render();
+  }
+
+  function render() {
+    if (!document.body) return;
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "kubb-vip-fab";
+      box.style.cssText = "position:fixed;right:12px;bottom:86px;z-index:2147483645;display:flex;" +
+        "flex-direction:column;align-items:flex-end;gap:6px;font:12px/1.4 system-ui";
+      document.body.appendChild(box);
+    }
+    box.textContent = "";
+
+    var busy = !!(STATE.hd && STATE.hd.status === "loading");
+    var got = STATE.hd && STATE.hd.best;
+
+    if (expanded) {
+      var card = document.createElement("div");
+      card.style.cssText = "display:flex;flex-direction:column;gap:6px;width:184px;" +
+        "background:rgba(17,24,39,.95);border:1px solid rgba(148,163,184,.3);border-radius:10px;" +
+        "padding:8px;box-shadow:0 6px 20px rgba(0,0,0,.45)";
+      box.appendChild(card);
+
+      var row = function (text, bg, fn, tip) {
+        var b = document.createElement("button");
+        b.textContent = text;
+        if (tip) b.title = tip;
+        b.style.cssText = "background:" + bg + ";color:#fff;border:0;border-radius:7px;padding:6px 9px;" +
+          "cursor:pointer;text-align:left;font:12px/1.35 system-ui;overflow:hidden;" +
+          "text-overflow:ellipsis;white-space:nowrap";
+        b.onclick = fn;
+        card.appendChild(b);
+        return b;
+      };
+
+      if (STATE.captured) {
+        var top = STATE.tiers[0];
+        row("\u25b6 " + top.label + (top.bitrate ? " \u00b7 " + Math.round(top.bitrate) + "k" : ""), "#6d28d9",
+          function () { openPlayer(STATE.stream, "hls"); },
+          "服务端真实下发的那一路 HLS；播放浮层里有「复制地址」");
+      }
+
+      if (CFG.hd) {
+        var hdLabel = "\uD83D\uDD0E 多源高清";
+        if (busy) hdLabel = "\uD83D\uDD0E 搜索中\u2026";
+        else if (got) hdLabel = "\uD83D\uDD0E " + (got.res ? got.res.w + "x" + got.res.h : "已找到");
+        else if (STATE.hd && STATE.hd.status === "done") hdLabel = "\uD83D\uDD0E 无可用源";
+        row(hdLabel, "#0891b2", function () {
+          var cur = STATE.hd || {};
+          if (!cur.list || !cur.list.length) { hdSearch(); setTimeout(openHD, 200); }
+          else { openHD(); }
+        }, "按片名去公开采集接口找同名片，探测真实分辨率后可直接播放");
+      }
+
+      if (CFG.speed) {
+        row("\u23e9 " + SPEED.rate.toFixed(1) + "x" + (SPEED.rate === 1 ? " \u2192 2.0x" : " \u2192 1.0x"),
+          SPEED.rate === 1 ? "#374151" : "#b45309",
+          function () {
+            SPEED.rate = SPEED.rate === 1 ? 2 : 1;
+            saveSpeed();
+            sweepSpeed();
+            toast(SPEED.rate === 1 ? "倍速已恢复 1.0x" : "已强制 " + SPEED.rate.toFixed(1) + "x");
+            render();
+          }, "点一下在 1.0x / 2.0x 之间切换，绕过站点会员弹窗");
+      }
+
+      var sum = "v" + VERSION;
+      if (STATE.clarity.length) {
+        sum += " \u00b7 " + STATE.clarity.map(function (c) { return c.label + (c.hasPath ? "\u2713" : "\u2717"); }).join(" ");
+      }
+      var foot = document.createElement("div");
+      foot.textContent = sum;
+      foot.style.cssText = "color:#64748b;font:11px/1.3 system-ui;padding:1px 3px 0;cursor:pointer;" +
+        "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      foot.onclick = function () {
+        toast("接口 " + HITS.seen + " · 改写 " + HITS.changed + " · 权限 " + HITS.permsFilled + " · 广告 " + HITS.adStripped);
+      };
+      card.appendChild(foot);
+    }
+
+    var knob = document.createElement("div");
+    var badge = busy ? "#f59e0b" : (got ? "#0891b2" : "#475569");
+    knob.style.cssText = "width:36px;height:36px;border-radius:50%;cursor:pointer;user-select:none;" +
+      "display:flex;align-items:center;justify-content:center;font:14px/1 system-ui;color:#fff;" +
+      "box-shadow:0 3px 12px rgba(0,0,0,.45);border:2px solid " + badge + ";" +
+      "background:" + (expanded ? "rgba(51,65,85,.95)" : "rgba(15,23,42,.72)");
+    knob.textContent = expanded ? "\u00d7" : "K";
+    knob.title = "kubb 助手 v" + VERSION + (expanded ? "（点一下收起）" : "（点一下展开）");
+    knob.onclick = function () { setExpanded(!expanded); };
+    box.appendChild(knob);
+  }
+
+  /* ---------------- 卡死的「正在切换清晰度」自愈 ----------------
+     点了没有地址的高清档，播放器会停在 isSwitching=true 且没有复位路径。
+     这里每 2 秒巡检一次：发现该提示持续超过 4 秒，就把角标摘掉并把 hls.js
+     的当前 level 拉回有地址的那一档，避免用户以为还在加载。 */
+  var switchStuckSince = 0;
+
+  function selfHealSwitch() {
+    if (!document.body) return;
+    var txt = "";
+    try {
+      var el = document.querySelector(".switching-prompt");
+      txt = el ? (el.textContent || "") : "";
+    } catch (e) {}
+    if (/正在切换/.test(txt)) {
+      var now = Date.now();
+      if (!switchStuckSince) switchStuckSince = now;
+      if (now - switchStuckSince > 4000) {
+        switchStuckSince = 0;
+        if (STATE.stream) {
+          toast("该档位没有地址，已切回 " + (STATE.tiers[0] ? STATE.tiers[0].label : "可用档"));
+          openPlayer(STATE.stream, "hls");
+        }
+      }
+    } else {
+      switchStuckSince = 0;
+    }
+  }
+  setInterval(selfHealSwitch, 2000);
+
+  window.__kubbVipRender = render;
+  window.__kubbVip = {
+    version: VERSION,
+    cfg: CFG,
+    hits: HITS,
+    state: STATE,
+    intercept: INTERCEPT,
+    debug: function () {
+      console.log("[kubb] version", VERSION, "cfg", JSON.stringify(CFG));
+      console.log("[kubb] seen", HITS.seen, "changed", HITS.changed, "last", HITS.last);
+      console.log("[kubb] 权限补齐", HITS.permsFilled, "广告项剥离", HITS.adStripped);
+      console.log("[kubb] 档位", STATE.clarity.map(function (c) { return c.label + (c.hasPath ? " 有地址" : " 无地址"); }).join(" | "));
+      console.log("[kubb] DASH", STATE.dashStatus, JSON.stringify(STATE.dashReps.slice(0, 8)));
+      return { hits: HITS, state: STATE };
+    },
+    /* 调试用：把一段接口文本喂给改写管线，等价于浏览器真的收到该响应 */
+    feed: function (text, url) {
+      var out = transformText(typeof text === "string" ? text : JSON.stringify(text), url || "https://m10.kubb.tv/v3/video/play?id=x&usersign=1");
+      render();
+      return out;
+    },
+    /* 多源高清调试口 */
+    hd: function () { return STATE.hd; },
+    hdSearch: hdSearch,
+    openHD: openHD,
+    hdProbe: hdProbe,
+    hdCleanTitle: hdCleanTitle,
+    reset: function () {
+      try { localStorage.removeItem(CFG_KEY); } catch (e) {}
+      location.reload();
+    }
+  };
+
+  console.info("[kubb] userscript v" + VERSION + " 已注入 " + location.host);
+
+  hidePageAds();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { hidePageAds(); render(); });
+  } else {
+    render();
+  }
+  setInterval(function () { if (!box || !box.isConnected) render(); sweepAds(); }, 4000);
+  document.addEventListener("click", function () { setTimeout(render, 1200); }, true);
+})();
