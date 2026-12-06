@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    olevod-vip
-// @version      1.2.0
-// @description  倍速 / 超清 / VIP 剧集解锁
+// @version      1.3.1
+// @description  倍速 / 超清 / VIP 剧集 / 直播 解锁（本地解锁，不伪造登录态）
 // @match        https://www.olevod.com/*
 // @match        https://olevod.com/*
 // @match        https://*.olevod.com/*
@@ -16,12 +16,15 @@
 
 (function () {
   "use strict";
-  var VERSION = "1.2.0";
+  var VERSION = "1.3.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
-  var DEFAULTS = { speed: true, ultra: true, episode: true, page: true };
-  var HITS = { detail: 0, index: 0, ultra: 0, locked: 0, rebuilt: 0 };
+  var DEFAULTS = { speed: true, ultra: true, episode: true, live: true, panel: true };
+  var HITS = { detail: 0, index: 0, ultra: 0, locked: 0, rebuilt: 0, live: 0 };
+  var HOOKED = { xhr: false, fetch: false };
+  var FLAGS_OFF = ["auth_vod", "auth_live", "auth_tv", "auth_tv_record", "auth_live_record", "auth_overseas", "live_live", "live_live_damaku", "live_record_comment"];
+  var FLAGS_ON = ["vip_seek", "vod_vip_download"];
 
   function log() { try { console.info.apply(console, [TAG].concat([].slice.call(arguments))); } catch (e) {} }
   function getCfg() {
@@ -30,39 +33,42 @@
     for (var k in DEFAULTS) if (c[k] === undefined) c[k] = DEFAULTS[k];
     return c;
   }
-  function setCfg(k, v) { var c = getCfg(); c[k] = !!v; localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
-  function getPinia() {
-    var app = document.querySelector("#app");
-    var va = app && app.__vue_app__;
-    var gp = va && va.config && va.config.globalProperties;
-    return gp ? gp.$pinia : null;
-  }
-  function patchStore(p) {
-    var st = p && p._s ? p._s.get("user") : null;
-    var od = st && st.indexData;
-    if (!od) return 0;
-    var n = 0;
-    if (Array.isArray(od.vip_speed_rate_detail)) {
-      for (var i = 0; i < od.vip_speed_rate_detail.length; i++) {
-        var it = od.vip_speed_rate_detail[i];
+  function setCfg(k, v) { var c = getCfg(); c[k] = v; try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (e) {} }
+  function isVodDetail(url) { return String(url || "").indexOf("/v1/pub/vod/detail/") >= 0; }
+  function isIndex(url) { return String(url || "").indexOf("/v1/pub/index/data") >= 0; }
+  function isLiveInfo(url) { return String(url || "").indexOf("/v1/pub/live/info/") >= 0; }
+  function isTarget(url) { return isVodDetail(url) || isIndex(url) || isLiveInfo(url); }
+
+  function patchFlags(d) {
+    if (!d || typeof d !== "object") return 0;
+    var n = 0, i, it;
+    if (Array.isArray(d.vip_speed_rate_detail)) {
+      for (i = 0; i < d.vip_speed_rate_detail.length; i++) {
+        it = d.vip_speed_rate_detail[i];
         if (it && it.is_vip !== false) { it.is_vip = false; n++; }
       }
     }
-    if (od.vip_seek !== true) { od.vip_seek = true; n++; }
-    if (od.auth_vod !== false) { od.auth_vod = false; n++; }
+    for (i = 0; i < FLAGS_OFF.length; i++) if (d[FLAGS_OFF[i]] !== false) { d[FLAGS_OFF[i]] = false; n++; }
+    for (i = 0; i < FLAGS_ON.length; i++) if (d[FLAGS_ON[i]] !== true) { d[FLAGS_ON[i]] = true; n++; }
     return n;
   }
+  function patchStore(p) {
+    var st = p && p._s ? p._s.get("user") : null;
+    if (!st) return 0;
+    return patchFlags(st.indexData);
+  }
+
   function enforceSpeed() {
     var v = parseFloat(localStorage.getItem(SPEED_KEY) || "0") || 0;
     if (!v) return;
     var list = document.querySelectorAll("video");
-    for (var i = 0; i < list.length; i++) {
-      var el = list[i];
+    var i, el;
+    for (i = 0; i < list.length; i++) {
+      el = list[i];
       if (Math.abs((el.playbackRate || 1) - v) > 0.01) { try { el.playbackRate = v; } catch (e) {} }
     }
   }
-  function isVodDetail(url) { return /\/v1\/pub\/vod\/detail\//.test(String(url || "")); }
-  function isIndex(url) { return /\/v1\/pub\/index\/data/.test(String(url || "")); }
+
   function clipParts(url) {
     var s = String(url || "");
     var base = s.replace(/\/clipFrom\/\d+/, "").replace(/\/clipTo\/\d+/, "");
@@ -71,194 +77,262 @@
     var mi = base.indexOf("/master.m3u8");
     return { base: base, root: mi >= 0 ? base.slice(0, mi) : base, master: mi >= 0 ? base.slice(mi) : "", start: m1 ? parseInt(m1[1], 10) : 0, end: m2 ? parseInt(m2[1], 10) : 0 };
   }
+
   function patchIndex(j) {
     var d = j && j.data ? j.data : j;
     if (!d || typeof d !== "object") return 0;
-    var n = 0;
-    if (Array.isArray(d.vip_speed_rate_detail)) {
-      for (var i = 0; i < d.vip_speed_rate_detail.length; i++) {
-        var it = d.vip_speed_rate_detail[i];
-        if (it && it.is_vip !== false) { it.is_vip = false; n++; }
-      }
-    }
-    if (d.vip_seek !== true) { d.vip_seek = true; n++; }
-    if (d.auth_vod !== false) { d.auth_vod = false; n++; }
+    var n = patchFlags(d);
     if (n) HITS.index++;
     return n;
   }
+
   function patchDetail(j) {
     var d = j && j.data ? j.data : j;
     if (!d || !Array.isArray(d.urls)) return 0;
     var cfg = getCfg();
     var n = 0;
     var list = d.urls;
-    var bases = {};
-    var i, u;
+    var parts = null, avg = 0, lastEnd = 0;
+    var lens = [], i, u, p;
     for (i = 0; i < list.length; i++) {
       u = list[i];
-      if (u && u.url) { var b = clipParts(u.url).base; if (b) bases[b] = (bases[b] || 0) + 1; }
+      if (u && u.url && !u.vip) {
+        p = clipParts(u.url);
+        if (p.end > p.start) lens.push(p.end - p.start);
+        if (!parts) parts = p;
+      }
     }
-    var base = "", cnt = 0, kinds = 0;
-    for (var k in bases) { kinds++; if (bases[k] > cnt) { cnt = bases[k]; base = k; } }
-    var bp = clipParts(base);
-    var root = bp.root, master = bp.master || "/master.m3u8";
-    HITS.detail++;
-    var lens = [], lastEnd = 0, locked = [];
+    if (lens.length) {
+      var sum = 0, i2;
+      for (i2 = 0; i2 < lens.length; i2++) sum += lens[i2];
+      avg = Math.round(sum / lens.length);
+      var maxEnd = 0, i3;
+      for (i3 = 0; i3 < list.length; i3++) {
+        u = list[i3];
+        if (u && u.url && !u.vip) { p = clipParts(u.url); if (p.end > maxEnd) maxEnd = p.end; }
+      }
+      lastEnd = maxEnd;
+    }
+    var locked = 0;
     for (i = 0; i < list.length; i++) {
       u = list[i];
       if (!u) continue;
-      if (cfg.ultra && Array.isArray(u.vip_urls) && u.vip_urls.length && u.vip_urls[0] && u.vip_urls[0].url) {
-        var hi = u.vip_urls[0].url;
-        if (hi !== u.url) { u.vip_urls[0].url = u.url || ""; u.url = hi; n++; HITS.ultra++; }
-      }
-      if (Array.isArray(u.vip_urls)) {
-        for (var q = 0; q < u.vip_urls.length; q++) {
-          if (u.vip_urls[q] && u.vip_urls[q].vip !== false) { u.vip_urls[q].vip = false; n++; }
-        }
-      }
-      if (!u.url) { locked.push(u); continue; }
       if (u.vip !== false) { u.vip = false; n++; }
-      var cp = clipParts(u.url);
-      if (cp.base === base && cp.end > cp.start) { lens.push(cp.end - cp.start); if (cp.end > lastEnd) lastEnd = cp.end; }
-    }
-    HITS.locked += locked.length;
-    if (cfg.episode && locked.length && base && kinds === 1 && lens.length) {
-      var avg = 0;
-      for (i = 0; i < lens.length; i++) avg += lens[i];
-      avg = avg / lens.length;
-      var idx = 0;
-      for (i = 0; i < locked.length; i++) {
-        u = locked[i];
-        if (/全集|全部/.test(String(u.title || ""))) {
-          u.url = root + master;
+      if (Array.isArray(u.vip_urls)) {
+        var q, z;
+        for (z = 0; z < u.vip_urls.length; z++) { q = u.vip_urls[z]; if (q && q.vip !== false) { q.vip = false; n++; } }
+      }
+      if (cfg.ultra && Array.isArray(u.vip_urls) && u.vip_urls.length && u.vip_urls[0] && u.vip_urls[0].url) {
+        var hi = u.url;
+        var uh = u.vip_urls[0].url;
+        if (hi && hi !== uh) { u.url = uh; u.vip_urls[0].url = hi; HITS.ultra++; }
+      }
+      if (cfg.episode && !u.url && parts) {
+        var rebuilt = null;
+        if (String(u.title || "").indexOf("全集") >= 0 || String(u.title || "").indexOf("全部") >= 0) {
+          rebuilt = parts.root + parts.master;
         } else {
-          idx++;
-          var s = lastEnd + (idx - 1) * avg;
-          u.url = root + "/clipFrom/" + Math.round(s) + "/clipTo/" + Math.round(s + avg) + master;
+          var s = lastEnd + locked * avg;
+          rebuilt = parts.root + "/clipFrom/" + Math.round(s) + "/clipTo/" + Math.round(s + avg) + parts.master;
         }
-        u.vip = false;
-        u.vip_urls = [];
-        u.seek_start = 0;
-        u.seek_end = 0;
-        n++;
+        locked++;
+        u.url = rebuilt;
         HITS.rebuilt++;
+      } else if (!u.url) {
+        HITS.locked++;
       }
     }
+    if (n || locked) HITS.detail++;
     return n;
   }
-  function rewrite(text, url) {
-    if (!text || typeof text !== "string" || text.length < 20) return text;
-    if (!isVodDetail(url) && !isIndex(url)) return text;
-    try {
-      var j = JSON.parse(text);
-      if (!j || typeof j !== "object") return text;
-      var n = isVodDetail(url) ? patchDetail(j) : patchIndex(j);
-      return n ? JSON.stringify(j) : text;
-    } catch (e) { return text; }
+
+  function patchLive(j) {
+    var d = j && j.data ? j.data : j;
+    if (!d || typeof d !== "object") return 0;
+    var cfg = getCfg();
+    var n = 0;
+    var det = d.detail || d;
+    if (det.vip !== false) { det.vip = false; n++; }
+    if (!cfg.live) return n;
+    var lists = [det.urls, det];
+    var li, arr, i, u;
+    for (li = 0; li < lists.length; li++) {
+      arr = lists[li];
+      if (!Array.isArray(arr)) continue;
+      var best = null;
+      for (i = 0; i < arr.length; i++) {
+        u = arr[i];
+        if (u && u.type === 2 && u.hls) { best = u; }
+      }
+      if (!best) {
+        for (i = 0; i < arr.length; i++) {
+          u = arr[i];
+          if (u && u.type === 1 && u.hls) { best = u; }
+        }
+      }
+      if (!best && arr.length) { best = arr[0]; }
+      for (i = 0; i < arr.length; i++) {
+        u = arr[i];
+        if (!u) continue;
+        if (u.vip !== false) { u.vip = false; n++; }
+        if (best && u.type === 0) { u.hls = best.hls; u.flv = best.flv || ""; n++; }
+      }
+    }
+    if (n) HITS.live++;
+    return n;
   }
-  var RAW = { open: XMLHttpRequest.prototype.open, send: XMLHttpRequest.prototype.send };
-  var HOOKED = { xhr: false, fetch: false };
+
+  function rewrite(text, url) {
+    if (!isTarget(url)) return text;
+    var j = null;
+    try { j = JSON.parse(text); } catch (e) { return text; }
+    if (!j || typeof j !== "object") return text;
+    var n = 0;
+    if (isVodDetail(url)) n += patchDetail(j);
+    if (isIndex(url)) n += patchIndex(j);
+    if (isLiveInfo(url)) n += patchLive(j);
+    if (!n) return text;
+    try { return JSON.stringify(j); } catch (e) { return text; }
+  }
+
   function hookFetch() {
     if (HOOKED.fetch || typeof fetch !== "function") return;
-    HOOKED.fetch = true;
-    var f = window.fetch;
-    window.fetch = function (input, init) {
-      var p = f.call(this, input, init);
+    var of = window.fetch;
+    var f = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url) || "";
-      if (!isVodDetail(url) && !isIndex(url)) return p;
-      return p.then(function (res) {
-        if (!res.ok) return res;
-        return res.clone().text().then(function (text) {
+      var pr = of.apply(this, arguments);
+      return pr.then(function (res) {
+        if (!isTarget(url)) return res;
+        var clone = res.clone();
+        return clone.text().then(function (text) {
           var out = rewrite(text, url);
           if (out === text) return res;
           return new Response(out, { status: res.status, statusText: res.statusText, headers: res.headers });
         });
       });
     };
+    window.fetch = f;
+    HOOKED.fetch = true;
   }
+
   function hookXHR() {
-    if (HOOKED.xhr) return;
-    HOOKED.xhr = true;
+    if (HOOKED.xhr || !window.XMLHttpRequest) return;
     var proto = XMLHttpRequest.prototype;
-    proto.open = function (method, url) {
-      this.__ov_url = String(url || "");
-      return RAW.open.apply(this, arguments);
+    var oOpen = proto.open;
+    var oSend = proto.send;
+    proto.open = function (m, u) {
+      this.__ovUrl = String(u || "");
+      return oOpen.apply(this, arguments);
     };
     proto.send = function () {
       var xhr = this;
-      var url = xhr.__ov_url;
-      if (!isVodDetail(url) && !isIndex(url)) return RAW.send.apply(this, arguments);
-      var qt = Object.getOwnPropertyDescriptor(proto, "responseText");
-      var qr = Object.getOwnPropertyDescriptor(proto, "response");
-      xhr.addEventListener("load", function () {
-        try {
-          var text = xhr.responseType === "" || xhr.responseType === "text" ? xhr.responseText : String(xhr.response || "");
-          var out = rewrite(text, url);
-          if (out !== text) {
-            xhr.__ov_text = out;
-            if (qt) Object.defineProperty(xhr, "responseText", { configurable: true, enumerable: qt.enumerable, get: function () { return out; } });
-            if (qr) Object.defineProperty(xhr, "response", { configurable: true, enumerable: qr.enumerable, get: function () { return out; } });
-          }
-        } catch (e) {}
-      });
-      return RAW.send.apply(this, arguments);
+      if (isTarget(xhr.__ovUrl)) {
+        xhr.addEventListener("readystatechange", function () {
+          if (xhr.readyState !== 4) return;
+          try {
+            var raw = xhr.responseText;
+            var out = rewrite(raw, xhr.__ovUrl);
+            if (out !== raw) {
+              Object.defineProperty(xhr, "responseText", { get: function () { return out; }, configurable: true });
+              Object.defineProperty(xhr, "response", { get: function () { return out; }, configurable: true });
+            }
+          } catch (e) {}
+        }, true);
+      }
+      return oSend.apply(this, arguments);
     };
+    HOOKED.xhr = true;
   }
+
   function hookSpeedClick() {
+    if (window.__ovSpeedHooked) return;
+    window.__ovSpeedHooked = true;
     document.addEventListener("click", function (ev) {
       var t = ev.target;
-      while (t && t !== document) {
-        var txt = (t.textContent || "").trim();
-        if (/^(0\.75|1\.0|1\.25|1\.5|2\.0|3\.0)x$/i.test(txt)) {
-          var v = parseFloat(txt);
-          localStorage.setItem(SPEED_KEY, String(v));
-          enforceSpeed();
-          setTimeout(enforceSpeed, 300);
-          setTimeout(enforceSpeed, 1200);
-          return;
-        }
-        t = t.parentNode;
-      }
+      var s = t && t.textContent ? String(t.textContent).trim() : "";
+      if (!/^(0\.75|1\.0|1\.25|1\.5|2\.0|3\.0)x$/.test(s)) return;
+      var v = parseFloat(s);
+      localStorage.setItem(SPEED_KEY, String(v));
+      setTimeout(enforceSpeed, 0);
+      setTimeout(enforceSpeed, 300);
+      setTimeout(enforceSpeed, 1200);
     }, true);
   }
-  function panel() {
-    var id = "ov-vip-panel";
-    if (document.getElementById(id)) return;
+
+  var PANEL = null;
+  function buildPanel() {
+    if (PANEL) return PANEL;
     var box = document.createElement("div");
-    box.id = id;
-    box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483646;font:12px/1.5 sans-serif;color:#fff;background:rgba(20,20,30,.88);border-radius:8px;padding:6px 8px;max-width:260px";
-    var html = '<div style="font-weight:bold">欧乐增强 v' + VERSION + ' <span id="ov-stat" style="font-weight:normal;opacity:.8"></span></div>';
-    html += '<div style="margin-top:4px"><label><input type="checkbox" id="ov-ultra" ' + (getCfg().ultra ? "checked" : "") + '> 默认超清</label></div>';
-    html += '<div><label><input type="checkbox" id="ov-episode" ' + (getCfg().episode ? "checked" : "") + '> 重建 VIP 剧集</label></div>';
-    html += '<div><label><input type="checkbox" id="ov-speed" ' + (getCfg().speed ? "checked" : "") + '> 倍速增强</label></div>';
-    html += '<button id="ov-close" style="margin-top:4px;background:#3b82f6;color:#fff;border:0;border-radius:4px;padding:2px 8px;cursor:pointer">收起</button>';
-    box.innerHTML = html;
-    document.body.appendChild(box);
-    var st = document.getElementById("ov-stat");
-    st.textContent = "详情 " + HITS.detail + " · 超清 " + HITS.ultra + " · 重建 " + HITS.rebuilt + (HITS.locked ? " · 空地址 " + HITS.locked : "");
-    var cb = document.getElementById("ov-ultra");
-    cb.onchange = function () { setCfg("ultra", cb.checked); location.reload(); };
-    var ce = document.getElementById("ov-episode");
-    ce.onchange = function () { setCfg("episode", ce.checked); location.reload(); };
-    var cs = document.getElementById("ov-speed");
-    cs.onchange = function () { setCfg("speed", cs.checked); };
+    box.id = "ov-panel";
+    box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483647;font:12px/1.4 -apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif;color:#fff;";
+    var pill = document.createElement("div");
+    pill.id = "ov-pill";
+    pill.textContent = "OV";
+    pill.title = "欧乐增强 v" + VERSION;
+    pill.style.cssText = "width:36px;height:36px;border-radius:50%;background:rgba(20,20,30,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;letter-spacing:.5px;cursor:pointer;user-select:none;box-shadow:0 2px 10px rgba(0,0,0,.35);";
+    box.appendChild(pill);
+    var card = document.createElement("div");
+    card.id = "ov-card";
+    card.style.cssText = "display:none;position:absolute;right:0;bottom:44px;width:228px;padding:10px 12px;border-radius:10px;background:rgba(20,20,30,.92);backdrop-filter:blur(8px);box-shadow:0 6px 24px rgba(0,0,0,.4);";
+    box.appendChild(card);
+    var title = document.createElement("div");
+    title.textContent = "欧乐增强 v" + VERSION;
+    title.style.cssText = "font-size:12px;font-weight:600;margin-bottom:6px;opacity:.9;";
+    card.appendChild(title);
+    var stats = document.createElement("div");
+    stats.id = "ov-stats";
+    stats.style.cssText = "font-size:11px;opacity:.6;margin-bottom:6px;";
+    card.appendChild(stats);
+
+    function addLine(label, key) {
+      var wrap = document.createElement("div");
+      wrap.style.cssText = "display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer;";
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!getCfg()[key];
+      cb.style.accentColor = "#4ade80";
+      wrap.appendChild(cb);
+      var lb = document.createElement("span");
+      lb.textContent = label;
+      lb.style.cssText = "font-size:12px;opacity:.85;";
+      wrap.appendChild(lb);
+      cb.addEventListener("change", function () { setCfg(key, cb.checked); });
+      card.appendChild(wrap);
+    }
+
+    addLine("超清优先", "ultra");
+    addLine("VIP 剧集重建", "episode");
+    addLine("直播解锁", "live");
+    addLine("倍速解锁", "speed");
+    var close = document.createElement("div");
+    close.textContent = "收起";
+    close.style.cssText = "font-size:11px;opacity:.6;text-align:right;margin-top:4px;cursor:pointer;";
+    close.addEventListener("click", function () { card.style.display = "none"; });
+    card.appendChild(close);
+    pill.addEventListener("click", function (ev) { ev.stopPropagation(); card.style.display = card.style.display === "none" ? "block" : "none"; });
+    return box;
+  }
+  function panel() {
+    if (!getCfg().panel) {
+      if (PANEL && PANEL.parentNode) PANEL.parentNode.removeChild(PANEL);
+      return;
+    }
+    if (!document.body) return;
+    if (!PANEL) PANEL = buildPanel();
+    if (!PANEL.parentNode) document.body.appendChild(PANEL);
+    var st = document.getElementById("ov-stats");
+    if (st) st.textContent = "超清 " + HITS.ultra + " · 重建 " + HITS.rebuilt + " · 直播 " + HITS.live;
   }
   function boot() {
-    var tries = 0;
-    var timer = setInterval(function () {
-      tries++;
-      hookFetch();
-      hookXHR();
-      var p = getPinia();
-      if (p) {
-        patchStore(p);
-        panel();
-      }
-    }, 400);
-    setInterval(enforceSpeed, 500);
-    setInterval(function () { var p = getPinia(); if (p) patchStore(p); }, 1500);
-    setInterval(panel, 2000);
+    try { hookFetch(); hookXHR(); } catch (e) {}
+    try { hookSpeedClick(); } catch (e) {}
+    try { patchStore(); } catch (e) {}
+    try { enforceSpeed(); } catch (e) {}
+    try { panel(); } catch (e) {}
   }
-  hookSpeedClick();
   boot();
+  setInterval(boot, 400);
+  setInterval(function () { try { enforceSpeed(); } catch (e) {} }, 500);
+  setInterval(function () { try { patchStore(); } catch (e) {} }, 1500);
+  setInterval(function () { try { panel(); } catch (e) {} }, 2000);
 })();
