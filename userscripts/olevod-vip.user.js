@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    olevod-vip
-// @version      1.4.1
+// @version      1.5.0
 // @description  倍速 / 超清 / VIP 剧集 / 直播 解锁（本地改写响应，不改服务器数据）
 // @match        https://www.olevod.com/*
 // @match        https://olevod.com/*
@@ -16,7 +16,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "1.4.1";
+  var VERSION = "1.5.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -95,6 +95,63 @@
     return { base: base, root: mi >= 0 ? base.slice(0, mi) : base, master: mi >= 0 ? base.slice(mi) : "", start: m1 ? parseInt(m1[1], 10) : 0, end: m2 ? parseInt(m2[1], 10) : 0 };
   }
 
+  var TOTAL_KEY = "olevod.vip.total";
+  var LEARNED = {};
+  var PATCHED = [];
+  function getTotals() {
+    try { return JSON.parse(localStorage.getItem(TOTAL_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function setTotal(root, ms) {
+    var m = getTotals();
+    m[root] = Math.round(ms);
+    try { localStorage.setItem(TOTAL_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function learnTotal(root) {
+    if (!root || LEARNED[root]) return;
+    if (typeof fetch !== "function") return;
+    LEARNED[root] = 1;
+    var mUrl = root + "/master.m3u8";
+    fetch(mUrl).then(function (r) { return r.text(); }).then(function (t) {
+      var line = "";
+      var ls = String(t).split("\n");
+      for (var i = 0; i < ls.length; i++) {
+        if (ls[i] && ls[i][0] !== "#" && ls[i].indexOf(".m3u8") >= 0) { line = ls[i].trim(); break; }
+      }
+      if (!line) return null;
+      var vUrl = line.indexOf("http") === 0 ? line : root + "/" + line;
+      return fetch(vUrl).then(function (r2) { return r2.text(); });
+    }).then(function (v) {
+      if (!v) return;
+      var re = /#EXTINF:([\d.]+)/g, mt, sum = 0;
+      while ((mt = re.exec(String(v))) !== null) sum += parseFloat(mt[1]);
+      if (!(sum > 0)) return;
+      setTotal(root, sum * 1000);
+      reclipAll();
+    }).catch(function () {});
+  }
+  function reclipAll() {
+    for (var i = 0; i < PATCHED.length; i++) {
+      try { reclip(PATCHED[i]); } catch (e) {}
+    }
+    updateStats();
+  }
+  function reclip(d) {
+    if (!d || !d.__ovRoot || !d.__ovLastEnd) return 0;
+    var m = getTotals();
+    var total = m[d.__ovRoot];
+    if (!total || !d.__ovNPending) return 0;
+    var per = (total - d.__ovLastEnd) / d.__ovNPending;
+    if (!(per > 0)) return 0;
+    var n = 0, i, u;
+    for (i = 0; i < d.urls.length; i++) {
+      u = d.urls[i];
+      if (!u || typeof u.__ovClip !== "number") continue;
+      var st = d.__ovLastEnd + u.__ovClip * per;
+      u.url = d.__ovRoot + "/clipFrom/" + Math.round(st) + "/clipTo/" + Math.round(st + per) + "/master.m3u8";
+      n++;
+    }
+    return n;
+  }
   function patchIndex(j) {
     var d = j && j.data ? j.data : j;
     if (!d || typeof d !== "object") return 0;
@@ -133,6 +190,27 @@
     var locked = 0;
     for (i = 0; i < list.length; i++) {
       u = list[i];
+      if (!u || u.url) continue;
+      if (String(u.title || "").indexOf("全集") >= 0 || String(u.title || "").indexOf("全部") >= 0) continue;
+      locked++;
+    }
+    var per = avg;
+    if (parts && lastEnd && locked > 0) {
+      var known = getTotals()[parts.root];
+      if (known > lastEnd) per = (known - lastEnd) / locked;
+      else if (avg > 0) {
+        d.__ovRoot = parts.root;
+        d.__ovLastEnd = lastEnd;
+        d.__ovNPending = locked;
+        PATCHED.push(d);
+        if (PATCHED.length > 6) PATCHED.shift();
+        try { learnTotal(parts.root); } catch (e) {}
+      }
+    }
+    locked = 0;
+    var clipIdx = 0;
+    for (i = 0; i < list.length; i++) {
+      u = list[i];
       if (!u) continue;
       if (u.vip !== false) { u.vip = false; n++; }
       if (Array.isArray(u.vip_urls)) {
@@ -154,8 +232,10 @@
         if (String(u.title || "").indexOf("全集") >= 0 || String(u.title || "").indexOf("全部") >= 0) {
           rebuilt = parts.root + parts.master;
         } else {
-          var s = lastEnd + locked * avg;
-          rebuilt = parts.root + "/clipFrom/" + Math.round(s) + "/clipTo/" + Math.round(s + avg) + parts.master;
+          var s = lastEnd + clipIdx * per;
+          rebuilt = parts.root + "/clipFrom/" + Math.round(s) + "/clipTo/" + Math.round(s + per) + parts.master;
+          u.__ovClip = clipIdx;
+          clipIdx++;
         }
         locked++;
         u.url = rebuilt;
@@ -263,14 +343,22 @@
         if (xhr.readyState !== 4) return null;
         done = true;
         var out = null;
+        var raw = null;
+        try { raw = readText.call(xhr); } catch (e) { raw = null; }
+        if (typeof raw !== "string" || !raw.length) {
+          try {
+            var rv = readResp.call(xhr);
+            if (typeof rv === "string") raw = rv;
+            else if (rv && typeof rv === "object") raw = JSON.stringify(rv);
+          } catch (e2) { raw = null; }
+        }
         try {
-          var raw = readText.call(xhr);
           if (typeof raw === "string" && raw.length) {
             out = rewrite(raw, xhr.__ovUrl);
-            if (out !== raw) HITS.hook++;
+            if (out !== raw) { HITS.hook++; updateStats(); }
             else out = null;
           }
-        } catch (e) { out = null; }
+        } catch (e3) { out = null; }
         cached = out;
         return out;
       }
@@ -283,7 +371,14 @@
       try {
         Object.defineProperty(xhr, "response", {
           configurable: true,
-          get: function () { var out = compute(); return out === null ? readResp.call(xhr) : out; }
+          get: function () {
+            var out = compute();
+            if (out === null) return readResp.call(xhr);
+            var rt = "";
+            try { rt = String(xhr.responseType || ""); } catch (e) { rt = ""; }
+            if (rt === "json" || rt === "object") { try { return JSON.parse(out); } catch (e) { return readResp.call(xhr); } }
+            return out;
+          }
         });
       } catch (e) {}
     }
@@ -311,6 +406,16 @@
       setTimeout(enforceSpeed, 300);
       setTimeout(enforceSpeed, 1200);
     }, true);
+  }
+
+  function statsText() {
+    return "拦截 " + HITS.hook + " · 超清 " + HITS.ultra + " · 重建 " + HITS.rebuilt + " · 直播 " + HITS.live;
+  }
+  function updateStats() {
+    try {
+      var st = document.getElementById("ov-stats");
+      if (st) st.textContent = statsText();
+    } catch (e) {}
   }
 
   var PANEL = null;
@@ -374,8 +479,7 @@
     if (!document.body) return;
     if (!PANEL) PANEL = buildPanel();
     if (!PANEL.parentNode) document.body.appendChild(PANEL);
-    var st = document.getElementById("ov-stats");
-    if (st) st.textContent = "拦截 " + HITS.hook + " · 超清 " + HITS.ultra + " · 重建 " + HITS.rebuilt + " · 直播 " + HITS.live;
+    updateStats();
   }
   function boot() {
     try { hookFetch(); hookXHR(); } catch (e) {}
