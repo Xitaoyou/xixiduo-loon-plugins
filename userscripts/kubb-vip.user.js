@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         kubb.tv 会员解锁（酷播）
 // @namespace    https://www.kubb.tv/
-// @version      2.2.0
-// @description  kubb.tv 会员态 / 2 倍速 / 广告清理 / 多源高清 / 直链播放
+// @version      2.3.0
+// @description  kubb.tv 会员态 / 2 倍速 / 广告清理 / 多源高清（魔都 1920x800 实测可播）/ 直链播放
 // @author       Little Code Sauce
 // @match        https://www.kubb.tv/*
 // @match        https://m.kubb.tv/*
@@ -14,6 +14,9 @@
 // @connect      cj.ffzyapi.com
 // @connect      bfzyapi.com
 // @connect      jszyapi.com
+// @connect      www.mdzyapi.com
+// @connect      play.modujx17.com
+// @connect      *.modujx17.com
 // @connect      b3.bdzybf22.com
 // @connect      svip.ryiplay18.com
 // @connect      *
@@ -26,7 +29,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "2.2.0";
+  var VERSION = "2.3.0";
   var API_RE = /^https?:\/\/(m10\.kubb\.tv|api\.miolive\.tv|rankv21\.kubb\.tv|w\.anybound\.vip|upload\.kubb\.tv|m\.kubb\.tv|www\.kubb\.tv)\//i;
   var PLAY_RE = /\/video\/(play|getlastview)/i;
   var CFG_KEY = "kubb.vip.cfg";
@@ -324,7 +327,11 @@
       STATE.clarity = all;
       STATE.tiers = real;
       STATE.mediaKey = node.mediaKey || STATE.mediaKey;
-      STATE.title = node.mediaTitle || STATE.title;
+      /* mediaTitle 在播放页常常是清晰度标签（"576"）而不是片名，这种值不能当片名用 */
+      if (node.mediaTitle) {
+        var mt = String(node.mediaTitle);
+        if (!/^\d{2,4}[pPiI]?$/.test(mt) && mt.length > 1) STATE.title = mt;
+      }
       /* 当前集：酷播把集名放在 mediaTitle（如 "20261204(抢鲜版)"）或 playlist 选中项里 */
       try {
         if (node.mediaTitle && /\d{6,}/.test(String(node.mediaTitle))) STATE.ep = String(node.mediaTitle);
@@ -664,8 +671,10 @@
      页面里 fetch 会被同源策略挡死；GM_xmlhttpRequest 不走 CORS。 */
 
   var HD_SOURCES = [
+    { id: "md", name: "魔都", api: "https://www.mdzyapi.com/api.php/provide/vod/?ac=detail&wd=" },
     { id: "bdzy", name: "暴风", api: "https://api.apibdzy.com/api.php/provide/vod/?ac=detail&wd=" },
     { id: "rycj", name: "如意", api: "https://cj.rycjapi.com/api.php/provide/vod/?ac=detail&wd=" },
+    { id: "hny", name: "红牛", api: "https://www.hongniuzy2.com/api.php/provide/vod/?ac=detail&wd=" },
     { id: "lz", name: "量子", api: "https://cj.lziapi.com/api.php/provide/vod/?ac=detail&wd=" },
     { id: "ffzy", name: "非凡", api: "https://cj.ffzyapi.com/api.php/provide/vod/?ac=detail&wd=" },
     { id: "bfzy", name: "百度", api: "https://bfzyapi.com/api.php/provide/vod/?ac=detail&wd=" },
@@ -776,13 +785,20 @@
       if (!r.ok || !r.text) return { url: url, err: r.err || ("http" + r.status) };
       if (r.text.charAt(0) !== "#") return { url: url, err: "notm3u8" };
       var v = hdPickVariant(r.text, url);
+      var mres = /RESOLUTION=(\d+)x(\d+)/i.exec(r.text);
+      var got = mres ? { w: parseInt(mres[1], 10), h: parseInt(mres[2], 10) } : null;
       if (v.kind === "master" && v.next) {
         return hdGet(v.next, false).then(function (rr) {
           if (!rr.ok || !rr.text) return { url: url, err: rr.err || ("http" + rr.status) };
-          return { url: url, ok: true, res: null, chain: [url, v.next] };
+          /* 有些站点只在变体里写 RESOLUTION（master 里是 NAME="TC"），两层都要看 */
+          if (!got) {
+            var m2 = /RESOLUTION=(\d+)x(\d+)/i.exec(rr.text);
+            if (m2) got = { w: parseInt(m2[1], 10), h: parseInt(m2[2], 10) };
+          }
+          return { url: url, ok: true, res: got, chain: [url, v.next] };
         });
       }
-      return { url: url, ok: true, res: null, chain: [url] };
+      return { url: url, ok: true, res: got, chain: [url] };
     });
   }
 
@@ -837,13 +853,22 @@
       if (!x || x.length < 2) return;
       if (out.indexOf(x) < 0) out.push(x);
     }
+    /* 站点标题「空枪-免费在线观看-酷播」整串丢给采集站是 0 命中（实测 mdzy total=0），
+       必须把站点话术切掉、并把每一段单独当候选名，否则永远搜不到片。 */
+    var NOISE = /免费在线观看|在线观看|在线播放|酷播|高清完整版|完整版|未删减|免费观看|免费|HD中字|蓝光|抢先版/;
     raw.forEach(function (x) {
       add(x);
-      /* 站点标题常是「后会友期 20261204 - 酷播tv在线观看」，先把破折号/竖线后面的站点名切掉 */
+      /* 破折号/竖线/斜杠/逗号分段：每一段都可能是真片名 */
+      String(x).split(/[-–—|｜/\\·,，:：]+/).forEach(function (seg) {
+        add(seg);
+        add(String(seg).replace(NOISE, ""));
+      });
       add(String(x).replace(/\s*[-–—|｜]\s*[^-–—|｜]{0,20}$/, ""));
       add(String(x).replace(/20\d{2}[-/.]?\d{1,2}[-/.]?\d{1,2}/g, ""));
       add(String(x).replace(/\d{6,}/g, ""));
+      add(String(x).replace(NOISE, ""));
       add(String(x).replace(/\s*[-–—|｜]\s*[^-–—|｜]{0,20}$/, "").replace(/20\d{2}[-/.]?\d{1,2}[-/.]?\d{1,2}/g, ""));
+      add(String(x).replace(/\s*[-–—|｜]\s*[^-–—|｜]{0,20}$/, "").replace(NOISE, ""));
     });
     /* 纯集数（20261204）或带站点尾巴（…-酷播tv在线观看）的名字丢给采集站只会捞回无关片，
        有中文名的排前面，数字名垫底。 */
@@ -855,6 +880,8 @@
       /* 「后会友期20261204」这种带集数日期的名字，采集站常常只认前半截，降权让干净的片名先被问 */
       if (/\d{6,}/.test(n)) s -= 3;
       if (/酷播|在线观看/.test(n)) s -= 5;
+      /* 只有 1-2 个汉字的短名（「空枪」）常常才是真片名，别让长标题把它挤下去 */
+      if (/^[\u4e00-\u9fa5]{2,4}$/.test(n)) s += 3;
       return s;
     };
     out.sort(function (a, b) {
@@ -911,7 +938,9 @@
     var name = names[0] || "";
     if (!name) { toast("还没拿到片名，先让页面播一下"); return; }
     var epKey = hdEpisodeKey(STATE.ep || (/(\d{8})/.test(String(STATE.title || "")) ? STATE.title : ""));
-    STATE.hd = { status: "loading", name: name, names: names, ep: epKey, list: [], best: null, diag: [] };
+    /* auto（一键直连）必须跨过这次重置，否则按钮设完标志立刻被自身清掉 */
+    var autoKeep = (STATE.hd && STATE.hd.auto) || 0;
+    STATE.hd = { status: "loading", name: name, names: names, ep: epKey, list: [], best: null, diag: [], auto: autoKeep };
     hdRefresh();
 
     var jobs = [];
@@ -968,7 +997,9 @@
       var inflight = 0;
       var finished = 0;
       var pump = function () {
-        if (finished >= uniq.length) {
+        /* 只探前 12 条时 finished 永远追不上 uniq.length（15 条就会卡在 ok 状态不出结果），
+           真正的完成条件是「没有在飞 + 已无待探」，两个都要判。 */
+        if (inflight === 0 && (finished >= uniq.length || idx >= uniq.length || idx > 12)) {
           /* 预告/花絮/解说这类短流即使分辨率高也压到最后，
              否则「暴风 TC 1920x1080」会排在正片 HD 1920x800 前面。 */
           var penalty = function (x) {
@@ -989,6 +1020,21 @@
           STATE.hd.status = "done";
           hdRefresh();
           if (STATE.hd.best) toast("找到 " + uniq.length + " 条源" + (STATE.hd.best.res ? "，最高 " + STATE.hd.best.res.w + "x" + STATE.hd.best.res.h : ""));
+          /* 一键直连：搜索完成后自动用最高分可播源起播，用户不用再点一层。
+             有些源 m3u8 里没有 RESOLUTION（只有 NAME="HD"），起播前解一次 SPS 补真实宽高，
+             这样面板上显示的就是真实分辨率而不是问号。 */
+          if (STATE.hd.auto && STATE.hd.best && STATE.hd.best.ok) {
+            STATE.hd.auto = 0;
+            var target = STATE.hd.best;
+            var launch = function () { openPlayer(target.url, "hls"); };
+            if (!target.res) {
+              hdSpsOnDemand(target.url).then(function (sp) {
+                if (sp && sp.w > 0) { target.res = sp; hdRefresh(); }
+              }).catch(function () {}).then(function () { setTimeout(launch, 120); });
+            } else {
+              setTimeout(launch, 120);
+            }
+          }
           return;
         }
         /* 命中多的时候一条一条探会拖到几分钟：先按集匹配分排，只探前 12 条、并发 5，
@@ -1129,7 +1175,6 @@
 
     var bar = document.createElement("div");
     bar.style.cssText = "height:44px;flex:0 0 44px;display:flex;gap:6px;align-items:center;padding:0 10px;" +
-   
       "background:rgba(18,18,18,.94);color:#ddd;font:13px system-ui;overflow-x:auto;white-space:nowrap";
 
     var tip = document.createElement("span");
@@ -1222,7 +1267,15 @@
           var cur = STATE.hd || {};
           if (!cur.list || !cur.list.length) { hdSearch(); setTimeout(openHD, 200); }
           else { openHD(); }
-        }, "按片名去公开采集接口找同名片，探测真实分辨率后可直接播放");
+        }, "按片名去公开采集接口找同名片，列出所有源自己挑");
+        /* 官方站内最高只到 576P（720 档同一条流，实际 864x362），1080P 只能走外部采集源。
+           这个按钮是「一次点击直接出画」：搜完自动挑最高分可播源起播。 */
+        row("\u26a1 1080P 直连", "#0f766e", function () {
+          STATE.hd = STATE.hd || {};
+          STATE.hd.auto = 1;
+          hdSearch();
+          toast("正在搜同名 1080P 源，找到就自动起播");
+        }, "按片名搜公开采集源，自动挑最高分可播源直接播放（魔都 1920x800 实测可播）");
       }
 
       if (CFG.speed) {
@@ -1315,6 +1368,7 @@
     },
     /* 多源高清调试口 */
     hd: function () { return STATE.hd; },
+    hdAuto: function () { STATE.hd = STATE.hd || {}; STATE.hd.auto = 1; STATE.hd.list = []; hdSearch(); },
     hdSearch: hdSearch,
     openHD: openHD,
     hdProbe: hdProbe,
