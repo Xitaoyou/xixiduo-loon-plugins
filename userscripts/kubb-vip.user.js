@@ -1135,7 +1135,17 @@
               if (p.length < 2 || !/^https?:/.test(p[1])) return;
               if (!/\.m3u8/i.test(p[1])) return;
               all.push({
-                site: 
+                site: src.name, from: labs[gi] || "", label: p[0] || "", url: p[1],
+                remark: String(v.vod_remarks || ""), match: hit, res: null, err: "", epScore: hdEpScore(p[0] || "", epKey)
+              });
+            });
+          });
+        });
+        STATE.hd.diag.push({ site: src.name, hits: matched, note: src.note || "" });
+        src.found = null;
+      });
+
+      var seen = {}, uniq = [];
       all.forEach(function (x) { if (!seen[x.url]) { seen[x.url] = 1; uniq.push(x); } });
       STATE.hd.list = uniq;
       STATE.hd.status = uniq.length ? "ok" : "empty";
