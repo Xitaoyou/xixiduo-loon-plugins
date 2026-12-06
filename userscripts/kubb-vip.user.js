@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         kubb.tv 会员解锁（酷播）
 // @namespace    https://www.kubb.tv/
-// @version      2.4.2
-// @description  kubb.tv 会员态 / 广告清理 / 选到假档位自动搜同名高清（>576P 才跳）/ 进页静默预搜并底部提示 / 直链播放
+// @version      2.4.3
+// @description  kubb.tv 会员态 / 广告清理 / 按季数展开三写法搜同名高清（>576P 才跳）/ 进页静默预搜并底部提示 / 直链播放
 // @author       Little Code Sauce
 // @match        https://www.kubb.tv/*
 // @match        https://m.kubb.tv/*
@@ -29,7 +29,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "2.4.2";
+  var VERSION = "2.4.3";
   var API_RE = /^https?:\/\/(m10\.kubb\.tv|api\.miolive\.tv|rankv21\.kubb\.tv|w\.anybound\.vip|upload\.kubb\.tv|m\.kubb\.tv|www\.kubb\.tv)\//i;
   var PLAY_RE = /\/video\/(play|getlastview)/i;
   var CFG_KEY = "kubb.vip.cfg";
@@ -789,9 +789,17 @@
 
   /* m3u8 → 第一条可拉的分片地址；master 则取 RESOLUTION 最高的变体 */
   function hdPickVariant(text, base) {
+    /* 绝对化必须区分「站内绝对路径 /xxx」和「同目录相对路径 xxx」：
+       魔都的 master 写的是 /20261206/<id>/1788kb/hls/index.m3u8（以 / 开头），
+       旧实现把它当相对路径拼到 base 目录后面 → 变成 /20261206/<id>/20261206/<id>/... → 404，
+       于是「明明有 1920x1080 的源却探测失败」。 */
     var abs = function (u) {
+      u = String(u || "").trim();
       if (/^https?:/i.test(u)) return u;
-      return base.replace(/[^/]*$/, "") + u.replace(/^\//, "");
+      if (/^\/\//.test(u)) return "https:" + u;
+      try { return new URL(u, base).toString(); } catch (e) {}
+      if (u.charAt(0) === "/") return base.replace(/^(https?:\/\/[^/]+).*$/i, "$1") + u;
+      return base.replace(/[^/]*$/, "") + u.replace(/^\.\//, "");
     };
     if (/#EXT-X-STREAM-INF/i.test(text)) {
       var ls = String(text).split(/\r?\n/), best = null, bestPx = -1;
@@ -908,89 +916,151 @@
       .trim();
   }
 
-  /* mediaTitle 经常只是集数（"20261204"）或带「(抢鲜版)」，所以候选名要逐级降级。
-     按长度降序返回，搜索时前 3 个都拿去问，命中率高得多。 */
+  /* 站点标题里混着三样东西：真片名 + 集数（20261204/第12期）+ 站点话术（免费在线观看-酷播）。
+     采集站只认干净片名，所以先把集数/话术整段切掉，再按季数展开成 3 种写法。 */
+  var HD_CUT = /(20\d{6}|\d{8}|第\s*\d+\s*[期集话]|先导片?|花絮[^\s-]*|预告片?|回顾特辑|回顾|纯享|抢先版?|加更版?|沉浸版?|彩蛋|特辑|直播回放|免费在线观看|在线观看|在线播放|酷播|高清完整版|完整版|未删减|HD中字|蓝光)/;
+  var HD_CN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+
   function hdCandidates() {
     var raw = [];
     function push(x) { x = String(x || ""); if (x && raw.indexOf(x) < 0) raw.push(x); }
     push(STATE.title);
     try { push(document.title); } catch (e) {}
     try {
-      var h = document.querySelector("h1");
+      var h = document.querySelector("h1, .player-title");
       if (h) push(h.textContent);
     } catch (e) {}
     try {
       var m = document.querySelector(".media-title, .video-title, .detail-title");
       if (m) push(m.textContent);
     } catch (e) {}
+
     var out = [];
-    function add(x) {
-      x = hdCleanTitle(x);
-      if (!x || x.length < 2) return;
-      if (out.indexOf(x) < 0) out.push(x);
+    function add(n) {
+      n = hdCleanTitle(n).replace(/^[-–—|｜·:：\s]+|[-–—|｜·:：\s]+$/g, "");
+      if (!n || n.length < 2) return;
+      if (/^\d+$/.test(n)) return;
+      if (/^(酷播|高清|超清|蓝光|免费|在线观看)$/.test(n)) return;
+      if (out.indexOf(n) < 0) out.push(n);
     }
-    /* 站点标题「空枪-免费在线观看-酷播」整串丢给采集站是 0 命中（实测 mdzy total=0），
-       必须把站点话术切掉、并把每一段单独当候选名，否则永远搜不到片。 */
-    var NOISE = /免费在线观看|在线观看|在线播放|酷播|高清完整版|完整版|未删减|免费观看|免费|HD中字|蓝光|抢先版/;
+    /* 同一个片名按季数展开成采集站可能用的三种写法：
+       喜人奇妙夜第3季 / 喜人奇妙夜3 / 喜人奇妙夜第三季 —— 实测这三家分别认不同的写法
+       （魔都·百度只认「喜人奇妙夜3」，红牛·极速只认「喜人奇妙夜第三季」），
+       少问一个就漏一家源。 */
+    function addSeasons(n) {
+      add(n);
+      var sp = hdSplitSeason(n);
+      if (!sp.season || !sp.base || sp.season > 10) return;
+      add(sp.base + sp.season);
+      add(sp.base + "第" + sp.season + "季");
+      if (HD_CN[sp.season]) add(sp.base + "第" + HD_CN[sp.season] + "季");
+    }
     raw.forEach(function (x) {
-      add(x);
-      /* 破折号/竖线/斜杠/逗号分段：每一段都可能是真片名 */
-      String(x).split(/[-–—|｜/\\·,，:：]+/).forEach(function (seg) {
-        add(seg);
-        add(String(seg).replace(NOISE, ""));
+      var s = String(x);
+      /* 从第一个「集数 / 站点话术」标记处截断，留下前面的片名 */
+      var cut = s.search(HD_CUT);
+      if (cut > 0) addSeasons(s.slice(0, cut));
+      /* 破折号分段里的每一段也都试一次（"空枪-免费在线观看-酷播" 这类） */
+      s.split(/[-–—|｜/\\·,，:：]+/).forEach(function (seg) {
+        var c2 = seg.search(HD_CUT);
+        if (c2 > 0) addSeasons(String(seg).slice(0, c2));
+        else if (c2 < 0) addSeasons(seg);
       });
-      add(String(x).replace(/\s*[-–—|｜]\s*[^-–—|｜]{0,20}$/, ""));
-      add(String(x).replace(/20\d{2}[-/.]?\d{1,2}[-/.]?\d{1,2}/g, ""));
-      add(String(x).replace(/\d{6,}/g, ""));
-      add(String(x).replace(NOISE, ""));
-      add(String(x).replace(/\s*[-–—|｜]\s*[^-–—|｜]{0,20}$/, "").replace(/20\d{2}[-/.]?\d{1,2}[-/.]?\d{1,2}/g, ""));
-      add(String(x).replace(/\s*[-–—|｜]\s*[^-–—|｜]{0,20}$/, "").replace(NOISE, ""));
+      var cut2 = s.search(HD_CUT);
+      addSeasons(cut2 > 0 ? s.slice(0, cut2) : s);
     });
-    /* 纯集数（20261204）或带站点尾巴（…-酷播tv在线观看）的名字丢给采集站只会捞回无关片，
-       有中文名的排前面，数字名垫底。 */
+    /* 干净的片名排前面：带中文、长度适中、不带集数日期、不带站点话术。
+       短名（「空枪」）加权，别让长标题把它挤下去。 */
     var score = function (n) {
       var s = 0;
       if (/[\u4e00-\u9fa5]/.test(n)) s += 4;
       if (n.length >= 3) s += 2;
-      if (/^\d+$/.test(n)) s -= 6;
-      /* 「后会友期20261204」这种带集数日期的名字，采集站常常只认前半截，降权让干净的片名先被问 */
-      if (/\d{6,}/.test(n)) s -= 3;
-      if (/酷播|在线观看/.test(n)) s -= 5;
-      /* 只有 1-2 个汉字的短名（「空枪」）常常才是真片名，别让长标题把它挤下去 */
+      if (/\d{6,}/.test(n)) s -= 6;
+      if (/酷播|在线观看|免费/.test(n)) s -= 5;
       if (/^[\u4e00-\u9fa5]{2,4}$/.test(n)) s += 3;
       return s;
     };
     out.sort(function (a, b) {
       var sa = score(a), sb = score(b);
       if (sa !== sb) return sb - sa;
-      return b.length - a.length;
+      return a.length - b.length;
     });
     return out.slice(0, 4);
   }
 
-  /* 采集站的 vod_name 往往带「沉浸版」「加更版」「第一季」这类尾巴，
-     严格等于匹配不到，改成前缀双向包含。 */
+  /* ---------------- 季数归一 ----------------
+     「喜人奇妙夜第3季」在采集站里有三种写法：喜人奇妙夜3 / 喜人奇妙夜第三季 / 喜人奇妙夜第3季。
+     更要紧的是反向坑：只看「前缀包含」会把「喜人奇妙夜」（第 1 季，2024 年那档）
+     和「喜人奇妙夜2」也算命中，于是第 3 季的页面搜出 2024 年的旧集，看着完全不相干。
+     所以先把名字拆成「片名 + 季数」再比。 */
+  var HD_CN_NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+
+  function hdSplitSeason(name) {
+    var s = hdCleanTitle(name).replace(/[\s\u3000]+/g, "");
+    var season = 0;
+    var base = s;
+    var m = /第\s*([0-9]{1,2}|[一二三四五六七八九十]{1,2})\s*[季部]/.exec(s);
+    if (!m) m = /(?:^|[^0-9])([0-9]{1,2})\s*[季部]/.exec(s);
+    if (!m) m = /season\s*([0-9]{1,2})/i.exec(s);
+    if (m) {
+      var raw = m[1];
+      season = /^[0-9]+$/.test(raw) ? Number(raw) : (HD_CN_NUM[raw] || 0);
+      base = (s.slice(0, m.index) + s.slice(m.index + m[0].length)).replace(/^[-–—|｜·:：]+|[-–—|｜·:：]+$/g, "");
+    }
+    /* 「喜人奇妙夜3」这种把季数直接缀在片名后的写法（只认 2-9 的单数字，
+       避免把「流浪地球2023」的年份切成季数） */
+    if (!season) {
+      var m2 = /^(.*[\u4e00-\u9fa5])([2-9])$/.exec(s);
+      /* 「歌手2024」这类以年份结尾的名字不能按季数切（会切出 base=歌手20、season=4），
+         所以要求尾数字前面不是数字，且剥掉后不是以数字收尾。 */
+      if (m2 && !/\d$/.test(m2[1])) { season = Number(m2[2]); base = m2[1]; }
+    }
+    /* 名字里混进来的日期/期数在比片名时没有意义 */
+    base = base.replace(/20\d{2}[-/.]?\d{1,2}[-/.]?\d{1,2}.*$/, "").replace(/第?\d{6,}期?.*$/, "");
+    return { base: base, season: season, raw: s };
+  }
+
+  /* 采集站的 vod_name 往往带「沉浸版」「加更版」这类尾巴（hdCleanTitle 已剥括号），
+     剩下的靠片名双向包含，但季数必须对得上。 */
   function hdMatch(vn, names) {
     if (!vn) return "";
+    var cand = hdSplitSeason(vn);
+    if (!cand.base) return "";
     for (var i = 0; i < names.length; i++) {
-      var n = names[i];
-      if (vn === n) return n;
-      if (n.length >= 3 && vn.indexOf(n) === 0) return n;
-      if (vn.length >= 3 && n.indexOf(vn) === 0) return vn;
+      var q = hdSplitSeason(names[i]);
+      if (!q.base) continue;
+      if (q.season !== cand.season) {
+        /* 只放行一种：问「第1季」时，采集站常把它写成不带季数的原名 */
+        if (!(q.season === 1 && cand.season === 0)) continue;
+      }
+      if (cand.base === q.base) return names[i];
+      if (q.base.length >= 3 && cand.base.indexOf(q.base) === 0) return names[i];
+      if (cand.base.length >= 3 && q.base.indexOf(cand.base) === 0) return names[i];
     }
     return "";
   }
 
   /* 从「20261204(抢鲜版)」里抠出日期 key 和版本词（抢鲜/加更/沉浸/上/下） */
+  /* 「第20261204期」里的日期已经用 date 比过了，再从里面抠「期」当 tag 只会让同一天的
+     两集互不相等（先导片 vs 花絮特辑），所以 tag 只留真正的版本词。 */
+  var HD_EP_TAG = /先导|抢鲜|提前看|加更|沉浸|普通|正片|纯享|花絮|特辑|预告|彩蛋/g;
+  function hdEpTag(s) {
+    var t = (String(s || "").match(HD_EP_TAG) || []).join("");
+    if (/上$/.test(String(s || "")) || /[（(]上[）)]/.test(String(s || ""))) t += "上";
+    if (/下$/.test(String(s || "")) || /[（(]下[）)]/.test(String(s || ""))) t += "下";
+    return t;
+  }
+
   function hdEpisodeKey(t) {
     var s = String(t || "");
     var m = /(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})/.exec(s) || /((?:19|20)\d{2})(\d{2})(\d{2})/.exec(s);
     var date = m ? (m[1] + m[2] + m[3]) : "";
-    var tag = (s.match(/抢鲜|加更|沉浸|普通|正片|上|下|第\s*\d+\s*期/g) || []).join("");
-    return { date: date, tag: tag, raw: s };
+    return { date: date, tag: hdEpTag(s) };
+
   }
 
-  /* 集匹配分：日期命中 +3，版本词命中 +2。分高者优先探测与排序。 */
+  /* 集匹配分：日期命中 +3，版本词命中 +2，同一天但是另一种内容（先导片 vs 花絮特辑）倒扣 2。
+     这是用户报「搜到的视频完全不相干」的第二层原因——同日期的高分辨率花絮会把正片挤掉。 */
   function hdEpScore(label, ep) {
     if (!ep || !ep.date) return 0;
     var s = String(label || "");
@@ -998,8 +1068,9 @@
     var ld = d ? (d[1] + d[2] + d[3]) : "";
     var sc = 0;
     if (ld && ld === ep.date) sc += 3;
-    var lt = (s.match(/抢鲜|加更|沉浸|普通|正片|上|下|第\s*\d+\s*期/g) || []).join("");
+    var lt = hdEpTag(s);
     if (lt && lt === ep.tag) sc += 2;
+    else if (ld && ld === ep.date && lt && ep.tag && lt.indexOf(ep.tag) < 0 && ep.tag.indexOf(lt) < 0) sc -= 2;
     return sc;
   }
 
@@ -1068,6 +1139,12 @@
       /* 换片了就别再拿上一部片的候选去盖新片 */
       if (gen !== undefined && gen !== GEN) return;
       var better = okList.filter(function (x) { return area(x) > 1024 * 576; });
+      /* 同一天的另一条内容（先导片 vs 花絮特辑 vs 正片）即使 1080P 也不是用户要看的这一集。
+         有「这一段日期+版本词都对得上」的源时，只在这些里面挑。 */
+      var onEpisode = better.filter(function (x) {
+        return hdEpScore(x.label || "", hdEpisodeKey(STATE.ep || STATE.title || "")) >= 3;
+      });
+      if (onEpisode.length) better = onEpisode;
       /* 预告/花絮/解说即使 1920x1080 也不是正片，有正片就绝不推它们 */
       var isTrailer = function (x) {
         return /预告|片花|花絮|解说|TC|TS|抢先/i.test(String(x.label) + " " + String(x.remark));
