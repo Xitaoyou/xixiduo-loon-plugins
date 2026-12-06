@@ -1,4 +1,213 @@
-has(node)) return false;
+// ==UserScript==
+// @name         kubb.tv 会员解锁（酷播）
+// @namespace    https://www.kubb.tv/
+// @version      2.4.0
+// @description  kubb.tv 会员态 / 广告清理 / 选到假档位自动搜同名高清（>576P 才跳）/ 进页静默预搜 + 底部提示 / 直链播放
+// @author       Little Code Sauce
+// @match        https://www.kubb.tv/*
+// @match        https://m.kubb.tv/*
+// @run-at       document-start
+// @grant        GM_xmlhttpRequest
+// @connect      api.apibdzy.com
+// @connect      cj.rycjapi.com
+// @connect      cj.lziapi.com
+// @connect      cj.ffzyapi.com
+// @connect      bfzyapi.com
+// @connect      jszyapi.com
+// @connect      www.mdzyapi.com
+// @connect      play.modujx17.com
+// @connect      *.modujx17.com
+// @connect      b3.bdzybf22.com
+// @connect      svip.ryiplay18.com
+// @connect      *
+// @downloadURL  https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/kubb-vip.user.js
+// @updateURL    https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/kubb-vip.user.js
+// @license      MIT
+// @noframes
+// ==/UserScript==
+
+(function () {
+  "use strict";
+
+  var VERSION = "2.4.0";
+  var API_RE = /^https?:\/\/(m10\.kubb\.tv|api\.miolive\.tv|rankv21\.kubb\.tv|w\.anybound\.vip|upload\.kubb\.tv|m\.kubb\.tv|www\.kubb\.tv)\//i;
+  var PLAY_RE = /\/video\/(play|getlastview)/i;
+  var CFG_KEY = "kubb.vip.cfg";
+
+  /* sysName 字符串权限（user/getuserext 下发的实际取值） */
+  var PERM_NAME = [
+    "autoplay-next-episode", "create-poll", "define-danmu-color", "download-video", "favorite",
+    "filter-button", "filter-type", "publish-comment", "publish-date", "publish-time",
+    "record-last-position", "speed", "upload-video", "view-adult-video", "view-count",
+    "view-hd-video", "view-std-video", "vip-emotions"
+  ];
+
+  /* ★ 播放器内部真正查的是数字枚举：isValid(O.b.FilterFrontAds) 传进来的是 17 而不是字符串。
+     permissionList.findIndex(t => t.sysName == e) 用宽松比较，所以塞数字 sysName 才会命中。 */
+  var PERM_NUM = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+
+  var CFG = load();
+
+  function load() {
+    /* fake 默认关闭：伪造登录态会让站点以为有会话，评论/收藏接口可能报错。
+       2x 倍速只需要 roleId>0，登录用户改个 gid 就够，不必造用户。 */
+    /* fake 必须开：2.js checkIfNeedToggle 的 2.0 档要求 user.id 真值且 roleId!==0，
+       未登录时 getuserinfo 返回空数组，前端 user 永远是 {level:0,group:-1} → 一定弹充值框。
+       注入的用户 token.uid=0，appendUserInfo 不会把 uid 拼进签名 query，不影响服务端请求。 */
+    var d = { member: true, fake: true, quality: false, episode: true, ads: true, pageAds: true, speed: true, hd: true };
+    try {
+      var s = localStorage.getItem(CFG_KEY);
+      if (s) {
+        var j = JSON.parse(s);
+        Object.keys(d).forEach(function (k) { if (typeof j[k] === "boolean") d[k] = j[k]; });
+      }
+    } catch (e) {}
+    d.quality = false; /* 服务端不下发高画质地址，强开只会卡在「正在切换清晰度」 */
+    return d;
+  }
+
+  function save() {
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) {}
+  }
+
+  var STATE = {
+    clarity: [], tiers: [], stream: "", mediaKey: "", title: "", captured: false,
+    dashUrl: "", dashReps: [], dashBest: null, dashStatus: "idle",
+    hd: { status: "idle", name: "", names: [], list: [], best: null, diag: [] }
+  };
+  var HITS = {
+    seen: 0, changed: 0, last: "", hosts: [], qualitySkipped: 0, fallbackIgnored: 0,
+    permsFilled: 0, adStripped: 0
+  };
+
+  function isObj(v) { return v && typeof v === "object"; }
+
+  function noteHost(url) {
+    try {
+      var h = String(url).split("/")[2] || "";
+      if (!h || HITS.hosts.indexOf(h) >= 0) return;
+      if (HITS.hosts.length < 24) HITS.hosts.push(h);
+    } catch (e) {}
+  }
+
+  function usablePath(item) {
+    var p = item && item.path;
+    if (!p) return "";
+    var r = p.result;
+    return typeof r === "string" && r.length > 8 ? r : "";
+  }
+
+  /* 站点公共兜底流：MasterPlayList 完全忽略 id，永远回一份 1024x576 的公共片 */
+  function isFallbackStream(url) {
+    return /\/MasterPlayList/i.test(String(url));
+  }
+
+  /* ---------------- 会员态 ---------------- */
+
+  function fakeUser() {
+    return {
+      uid: 1, id: 1, gid: 1, roleId: 1,
+      userName: "kubb", userNameRaw: "kubb", nickName: "kubb", headImage: "",
+      endDays: 3650, endDate: "2099-12-31 23:59:59", daysOfMembership: 3650,
+      membershipExpiryDate: "2099-12-31", vipImage: "normal-vip.png", dnCoins: 999999,
+      token: { uid: 0, gid: 1 }
+    };
+  }
+
+  /* 只认「账号对象」：uid 必须是数字，且带有 token / vipImage / endDays / daysOfMembership
+     里的任一项。评论对象也有 uid，但不带这些东西，不能当成账号去改。 */
+  function looksLikeUser(o) {
+    if (!isObj(o) || Array.isArray(o)) return false;
+    if (typeof o.uid !== "number") return false;
+    return isObj(o.token) || typeof o.vipImage === "string" ||
+      typeof o.endDays === "number" || typeof o.daysOfMembership === "number";
+  }
+
+  /* ★ 关键：gid 决定两件事
+     1) 4.js get getGID() → ("shouldSkipAds", getGID>0 || hasBought)：>0 直接跳过贴片
+     2) 2.js checkIfNeedToggle(t)：t=5 是 2.0 倍速档，已登录但 roleId===0 会退出全屏并弹充值框；
+        roleId 来自 fromGetAuthorizedUserInfo 的 roleId: t.gid，所以 gid>0 → roleId>0 → 放行 */
+  function patchUser(o) {
+    if (!looksLikeUser(o)) return false;
+    var c = false;
+
+    if (CFG.fake) {
+      if (typeof o.uid !== "number" || o.uid <= 0) { o.uid = 1; c = true; }
+      if (typeof o.id !== "number" || o.id <= 0) { o.id = 1; c = true; }
+    }
+    /* gid>0 → fromGetAuthorizedUserInfo 里 roleId=gid>0 → 2.js checkIfNeedToggle 放行 2.0 档 */
+    if (o.gid !== 1) { o.gid = 1; c = true; }
+    if (o.roleId !== 1) { o.roleId = 1; c = true; }
+    if (o.endDays !== 3650) { o.endDays = 3650; c = true; }
+    if (o.daysOfMembership !== 3650) { o.daysOfMembership = 3650; c = true; }
+    if (o.endDate !== "2099-12-31 23:59:59") { o.endDate = "2099-12-31 23:59:59"; c = true; }
+    if (o.membershipExpiryDate !== "2099-12-31") { o.membershipExpiryDate = "2099-12-31"; c = true; }
+    if (o.vipImage !== "normal-vip.png") { o.vipImage = "normal-vip.png"; c = true; }
+    if (typeof o.dnCoins !== "number" || o.dnCoins < 999999) { o.dnCoins = 999999; c = true; }
+
+    if (isObj(o.token)) {
+      /* 只补 gid（getGID>0 → shouldSkipAds），uid 保持服务端原值：
+         appendUserInfo 只在 token.uid>0 时把 token 拼进签名 query，改成 1 会污染请求。 */
+      if (typeof o.token.gid !== "number" || o.token.gid <= 0) { o.token.gid = 1; c = true; }
+    } else if (CFG.fake) {
+      o.token = { uid: 0, gid: 1 }; c = true;
+    }
+    return c;
+  }
+
+  /* ---------------- 权限 ---------------- */
+
+  function permBundle() {
+    var out = [];
+    PERM_NAME.forEach(function (p) { out.push({ sysName: p, isValid: 1 }); });
+    PERM_NUM.forEach(function (n) { out.push({ sysName: n, isValid: 1 }); });
+    return out;
+  }
+
+  function isPermArray(a) {
+    if (!Array.isArray(a) || !a.length) return false;
+    return a.every(function (x) {
+      return isObj(x) && (typeof x.sysName === "string" || typeof x.sysName === "number");
+    });
+  }
+
+  function fillPerms(list) {
+    var c = false;
+    var have = {};
+    list.forEach(function (x) { have[String(x.sysName)] = 1; });
+    PERM_NAME.forEach(function (p) {
+      if (!have[p]) { list.push({ sysName: p, isValid: 1 }); c = true; HITS.permsFilled++; }
+    });
+    PERM_NUM.forEach(function (n) {
+      if (!have[String(n)]) { list.push({ sysName: n, isValid: 1 }); c = true; HITS.permsFilled++; }
+    });
+    list.forEach(function (x) { if (x.isValid !== 1) { x.isValid = 1; c = true; } });
+    return c;
+  }
+
+  /* ---------------- 广告 ---------------- */
+
+  function stripAds(node) {
+    var c = false;
+    if (typeof node.maxFrontAds === "number" && node.maxFrontAds !== 0) { node.maxFrontAds = 0; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.startData) && node.startData.length) { node.startData = []; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.pauseData) && node.pauseData.length) { node.pauseData = []; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.barrageData) && node.barrageData.length) { node.barrageData = []; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.adsList) && node.adsList.length) { node.adsList = []; c = true; HITS.adStripped++; }
+    if (Array.isArray(node.flvPathList)) {
+      var keep = node.flvPathList.filter(function (x) { return !(x && (x.link || x.isAd === true)); });
+      if (keep.length !== node.flvPathList.length) {
+        HITS.adStripped += node.flvPathList.length - keep.length;
+        node.flvPathList = keep; c = true;
+      }
+    }
+    return c;
+  }
+
+  /* ---------------- 遍历改写 ---------------- */
+
+  function walk(node, seen) {
+    if (!isObj(node) || seen.has(node)) return false;
     seen.add(node);
     var changed = false;
 
@@ -1439,4 +1648,3 @@ has(node)) return false;
   }, 4000);
   document.addEventListener("click", function () { setTimeout(render, 1200); }, true);
 })();
-
