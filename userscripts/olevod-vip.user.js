@@ -1598,3 +1598,51 @@
     close.style.cssText = "font-size:11px;opacity:.6;text-align:right;margin-top:4px;cursor:pointer;";
     close.addEventListener("click", function () { card.style.display = "none"; });
     card.appendChild(close);
+    pill.addEventListener("click", function (ev) { ev.stopPropagation(); card.style.display = card.style.display === "none" ? "block" : "none"; });
+    return box;
+  }
+  function panel() {
+    if (!getCfg().panel) {
+      if (PANEL && PANEL.parentNode) PANEL.parentNode.removeChild(PANEL);
+      return;
+    }
+    if (!document.body) return;
+    if (!PANEL) PANEL = buildPanel();
+    if (!PANEL.parentNode) document.body.appendChild(PANEL);
+    updateStats();
+  }
+
+  function warm() {
+    var path = String(location.pathname || "");
+    var pm = /player\/vod\/\d+-(\d+)-/.exec(path) || /\/details-\d+-(\d+)\.html/.exec(path) || /vod\/detail\/(\d+)/.exec(path) || /player\/vod\/(\d+)/.exec(path);
+    if (!pm || !getCfg().ext) return;
+    // 详情页只预热（不阻塞、不全量自检），播放页才走完整解析
+    try { extPrepare(pm[1], isPlayerPage() ? null : { bg: 1 }); } catch (e) {}
+  }
+
+  function boot() {
+    try { hookFetch(); hookXHR(); } catch (e) {}
+    try { hookSpeedClick(); } catch (e) {}
+    try { patchStore(); } catch (e) {}
+    try { hookPauseOnce(); } catch (e) {}
+    try { quietBoot(); } catch (e) {}
+    try { enforceSpeed(); } catch (e) {}
+    try { pickUltra(); } catch (e) {}
+    try { oldBoot(); } catch (e) {}
+    try { panel(); } catch (e) {}
+    if (!boot.__warm) { boot.__warm = 1; try { warm(); } catch (e) {} }
+  }
+
+  try { seedLogin(); } catch (e) {}
+  window.__ovVersion = VERSION;
+  window.__ovHits = HITS;
+  window.__ovSign = signVv;
+  window.__ovMd5 = md5;
+  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, err: function () { return LASTERR; } };
+  boot();
+  setInterval(boot, 400);
+  setInterval(function () { try { enforceSpeed(); } catch (e) {} }, 500);
+  setInterval(function () { try { patchStore(); } catch (e) {} }, 1500);
+  setInterval(function () { try { panel(); } catch (e) {} }, 2000);
+  setInterval(function () { try { quietBoot(); } catch (e) {} }, 1000);
+})();
