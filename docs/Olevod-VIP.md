@@ -2,13 +2,51 @@
 
 > 站点：https://www.olevod.com/ （Vue3 + Pinia + plyr，接口域 api.olelive.com）
 > 旧版站：https://www.olehdtv.com/ （MacPlayer + plyr3，同一套数据）
-> 版本：2.7.0
+> 版本：2.8.0
 
 ## 一键安装
 
 https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/olevod-vip.user.js
 
 Chrome/Edge 138+ 需在扩展详情里打开「允许用户脚本」。缓存了旧版就加 `?cb=2`，或用 commit 地址（raw 的 CDN 边缘缓存约 5 分钟）。
+
+## 2.8.0 改了什么：直播真的能播了 + 盒子 APK 的账算清了
+
+两件事：直播以前「点开一直转圈」，现在 18 个频道全部能出画；同时把「破解盒子 APK 拿超清」这条路彻底查死。
+
+### 直播转圈的根因：少了 32 个字符的 token
+
+以前的判断是错的。我当时看到 `api.olelive.com/dis/live/CCTV1HD/hls.m3u8` 的 master 能 200、子列表却恒定 503，就归因到「服务端/边缘层封了」。换 IP、换 referer、换 UA（okhttp / curl / ExoPlayer）、带不带 `_vv` 全试过，一样 503。
+
+真相是：**不带 token 时，服务端下发的根本不是播放列表，而是一张「break」页**（254 字节，指向 `huifang.olelive.com/hls/break/3/...`）。那张 break 页的子列表永远是 503。带上 token 之后，master 会被改写成 `newlive.olelive.com/live/{streamId}/hls.m3u8`，从这里往下全是真流。
+
+token 从哪来：`POST https://api.olelive.com/pub/user/play/token`，body `{}`，**不需要登录、不需要签名、不需要任何参数**，返回 32 位 hex。而且**这个值服务端根本不校验**——`?token=abc`、`?token=`、甚至随便一个 MD5 都能拿到同样的 newlive 地址。它唯一的作用是「告诉 API 层：这是播放器在请求，给我真地址」。
+
+插件里直接用站点自己的签名算法 `signVv(秒)` 当 token（实测 10 分钟内仍有效、未来时间也认），不额外发请求。
+
+还有一个坑：站点 TV 直播那条分支（`tv-pc-PlayerLive` 的 `xa()`）会在 `hls` 后面**再拼一次** `?token=…`。两个 token 拼在一起 = 双 `?` = 两个都失效 = 又回 503。所以插件补 token 时在末尾加了一个 `#`，把站点那次拼接挡在 fragment 里。
+
+### 赛事直播：官方页面本来就是黑的
+
+体育赛事（`/player/live/live-{streamId}-{id}.html`）走的不是 TV 那条分支：detail 里**没有 urls 字段**，只有顶层 `hls` / `flv`，而站点那条分支是 `Me.value=[{hls:detail.hls}]`——**一次 token 都不拼**。也就是说，官方页面点开赛事直播，本来就是黑的。插件现在把 `detail.hls` 也补上 token，赛事才第一次能播。
+
+### 顺带解锁：直播回看是真 1080p 完整 VOD
+
+`POST https://api.olelive.com/pub/tv/vod/url`，body `{"programmeId": <节目id>, "stream_id": "<CCTV1HD>"}`（注意 `stream_id` 是下划线，`programmeId` 是驼峰，试错 14 种组合才定下来）。返回的 `hls` 指向 `huifang.olelive.com/hls/tv/5/.../master.m3u8`，是 `#EXT-X-PLAYLIST-TYPE:VOD` 的**整期节目**：1920x1080 / 25fps / 2.9Mbps，子列表 51KB，分片 7.3MB `video/MP2T`。节目单在 `/v1/pub/live/info/tv/{id}/{streamId}/{YYYY-MM-DD}` 的 `data.programs[]` 里，37 条里 22 条 `hasVod:true`。
+
+### 实测（2026-12-07，真实接口 + 真实 CDN）
+
+| 类别 | 数量 | 结果 |
+|---|---:|---|
+| 央视/地方（tv） | 6 | 6/6 出画，全 1920x1080，分片 697KB–1160KB |
+| 赛事直播（live） | 12 | 12/12 出画，8 路 1920x1080 + 4 路 1280x720，分片 3.5MB–11.5MB |
+| 直播回看 | 1 | 1920x1080 VOD，分片 7.3MB |
+
+合计 **18/18 全部拉到了 `video/mp2t` 真流**（magic `47 40`），连续 3 轮复测稳定。
+
+### 为什么不改开关、也不改客户端
+
+直播的 `detail.vip` 确实是 `true`，但**服务端根本没用它拦人**：token 拿到就是 1080p。真正需要付费的是「超清档位」这个 UI 状态（`auth_tv` + `isVip` 决定 `O.value=2`），而地址本身是公开的。所以插件不需要伪造会员身份，只是把它该拼的参数拼回去。
 
 ## 2.7.0 改了什么：手机版超清 + 清掉两端广告
 
@@ -299,14 +337,39 @@ XHR 钩子端到端复验：`detail/88245` 拦截后 1.8 秒返回 `urls=117 / f
 - **反踢下线**：store 的 `LoginOut` 置空，接口响应码 13/14/16 改成 11。
 - 脚本自身取数请求带 `__ovraw=1`，绕开自己的响应改写。
 
-## 关于安卓盒子客户端
+## 关于安卓盒子 / 手机客户端：能不能破解出超清与 VIP 影院
 
-`Olevod 盒子.apk`（`com.xiaohu.myolevod` 1.4.0，与官网 `machine` 渠道同包）静态分析过的结论，避免重复踩：
+结论先给：**直播和回看能，而且已经做进插件了；VIP 影院与「超清」不能，破客户端也不行。**
 
-- 是**梆梆（Legu）加固**：`classes.dex` 只有 70KB，全是 `com.wrapper.proxyapplication.*` 壳加载器；真实 dex 加密塞在 `assets/0OO00l111l1l`（4.8MB，熵 7.75+）。
-- 三种静态还原尝试全部失败：整文件剥 `0xFF`、只剥魔数后填充、2–64 周期 XOR 探测（主导率 0.05）。**不是简单 XOR**，要脱壳只能上真机 Frida / 脱壳机。
-- 更要紧的是：`resources.arsc` 里有「机顶盒设备未认证」「授权已过期」「令牌失效」，说明**播放地址是服务端按设备+令牌鉴权的**，不存在「客户端里藏着一个开关」这种事。即使把 dex 全脱出来，也拿不到能复用到浏览器的片源密钥。
-- 所以插件走的是另一条路：服务端不给我们地址，就从**时间轴规律**和**公开采集源**把地址造出来。
+### 两份 APK 的实际状况
+
+| | `Olevod 盒子.apk` | `欧乐安卓手机.apk` |
+|---|---|---|
+| 包名 | `com.xiaohu.myolevod` 1.4.0 | `com.xiaohu.olevodmobile` |
+| 加固 | 乐固 proxyapplication 壳 | 加固壳（`com.stub.StubApp`，桌面 classes.dex 仅 4 个 class / 335 个字符串，全是资源引用） |
+| 真实 dex | `assets/0OO00l111l1l`（5032832B，熵 7.75，两段 dex 魔数在偏移 35 与 2249563） | 加密塞在 `libjiagu` 系 so 的附加段，纯 deflate 解不出 |
+| 壳 so | `libshell-super.com.xiaohu.myolevod.so` 360400B + `libshella-4.6.2.2.so` + `assets/t86`/`t86_64` | `libjiagu.so` / `libjiagu_x86.so` |
+
+两份都把业务 dex 加密了，静态还原全试过：盒子端是整文件剥 `0xFF`、只在魔数后剥填充、2–64 周期 XOR 探测（主导率 0.05，不是重复密钥 XOR），dex 头的 `file_size` 全变乱值；手机端抽出的明文是单字节 XOR（约 `0x11`）混淆的 UI 文案，没有接口。壳 so 里连 AES S-box 和 Te0 表都搜不到（`637c777bf26b6fc5…` / `c66363a5` 均 -1），说明解密器被 leviathan/ollvm 混淆过，得真机 Frida 或脱壳机。
+
+**更要紧的是：两份 APK 全量扫下来，`/v1/`、`/pub/`、`play/token`、`dis/live`、`newlive`、`huifang` 一个都没有。** 盒子 1763 条目 + 手机 2623 条目里，唯一非静态资源的业务域名是 `vod.olelive.com:2053`（直播截图服务，全端口超时），其余只有 `static.olelive.com`。没有 API 域名、没有签名算法、没有密钥。
+
+### 为什么「破了客户端也没用」
+
+VIP 影院那条路，服务端是**在渲染响应时就把地址抹掉**的，不是前端拦：
+
+- `GET /v1/pub/vod/detail/7509/true` 返回 1315 字节，`urls[0].url` 是空串，`vip_urls[0].url` 也是空串。
+- 换 6 种客户端 UA（PC Chrome / okhttp3.12 / `olevod/1.4.0 (Linux; Android 9; Box)` / `olevod/1.7.1 (Linux; Android 13; Pixel)` / Dalvik / ExoPlayerLib2.18.1）→ **全部 1315 字节，URL 全空**。
+- 塞盒子身份（`machine-code` / `device-id` / `sn` / `mac` 请求头，`machine=1&device=1&box=1` 参数）→ 一样 1315 字节。
+- `detail` 的第二段参数 `machine` / `tv` 反而**更少**：`urls` 里的 url 全空、`vip_urls` 整个字段被删掉。
+- 带登录 token 的三段点分（`_he`/`_pl`/`_si`）→ 直接 25 字节空响应。
+
+也就是说，不管你是浏览器、盒子还是手机，服务端**都不下发那条地址**。客户端里不存在「藏着的开关」——脱壳脱到源码级也只有一句「拿服务端给的 url 去播」。`resources.arsc` 里那几条中文也印证：「机顶盒设备未认证」「授权已过期」「令牌失效」——鉴权在服务端，按设备+令牌。
+
+### 插件为什么还是能播
+
+因为插件根本不碰客户端。服务端不给地址，就从**公开采集源**把地址造出来（`ry` / `jy` 两源，按片长认正片、按集对索引），再从**旧版站的 1080 双档**换源，短剧还用 `clipTo` 时间轴把未下发的集推演出来。这条路对「盒子破解」是降维的：不需要 APK、不需要会员身份。
+
 
 ## 已知限制
 
