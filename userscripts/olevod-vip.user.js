@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.7.0
-// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播 / 旧版站换源
+// @version      2.8.0
+// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
 // @match        https://www.olevod.com/*
@@ -22,7 +22,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.7.0";
+  var VERSION = "2.8.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -1109,6 +1109,26 @@
     return n;
   }
 
+  // ---------- 直播：补上播放 token ----------
+  // 直播 master（api.olelive.com/dis/{live|sport}/{streamId}/hls.m3u8）不带 token 时
+  // 下发的是 huifang 的 break 页（254B），它的子列表恒定 503 —— 这就是「点了直播一直转圈」。
+  // 带上 ?token=<32hex> 才会改写成 newlive.olelive.com 的真播放列表（1080p，分片 video/mp2t）。
+  // token 就是站点自己的签名 signVv(秒)：实测 10 分钟内仍有效、未来时间也认、值本身不做校验。
+  // 末尾一定要补一个 '#'：站点 tv 路径的 xa() 还会在 hls 后面再接 ?token=…，
+  // 不加 '#' 就是双 token（两个都失效 → 又回到 503）。
+  var LIVE_TOK = { t: "", at: 0 };
+  function liveToken() {
+    var now = Math.floor(Date.now() / 1000);
+    if (!LIVE_TOK.t || Math.abs(now - LIVE_TOK.at) > 20) { LIVE_TOK.t = signVv(now); LIVE_TOK.at = now; }
+    return LIVE_TOK.t;
+  }
+  function liveUrl(u) {
+    if (!u || typeof u !== "string" || !/^https?:/i.test(u)) return u;
+    if (u.indexOf("#") >= 0) return u;
+    if (/[?&]token=/.test(u)) return u + "#";
+    return u + (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + liveToken() + "#";
+  }
+
   function patchLive(j) {
     var d = j && j.data ? j.data : j;
     if (!d || typeof d !== "object") return 0;
@@ -1117,33 +1137,30 @@
     var det = d.detail || d;
     if (det.vip !== false) { det.vip = false; n++; }
     if (!cfg.live) return n;
-    var lists = [det.urls, det];
-    var li, arr, i, u;
-    for (li = 0; li < lists.length; li++) {
-      arr = lists[li];
-      if (!Array.isArray(arr)) continue;
-      var best = null;
-      for (i = 0; i < arr.length; i++) {
-        u = arr[i];
-        if (u && u.type === 2 && u.hls) { best = u; }
-      }
-      if (!best) {
-        for (i = 0; i < arr.length; i++) {
-          u = arr[i];
-          if (u && u.type === 1 && u.hls) { best = u; }
-        }
-      }
-      if (!best && arr.length) { best = arr[0]; }
-      if (best) {
-        var hasStd = false;
-        for (i = 0; i < arr.length; i++) if (arr[i] && arr[i].type === 0) hasStd = true;
-        if (!hasStd) { arr.push({ type: 0, title: "标清", hls: best.hls, flv: best.flv || "", key: best.key || "", decode: best.decode || "", etype: best.etype || "", streamId: best.streamId || "", vip: false }); n++; }
-      }
+    var i, u, arr, best;
+    // 赛事直播 detail 里根本没有 urls，只有顶层 hls/flv；而站点非 tv 那条分支
+    // （Me.value=[{hls:detail.hls}]）根本不拼 token —— 官方页面点赛事本来就是黑屏。这里补。
+    var nh = liveUrl(det.hls); if (nh !== det.hls) { det.hls = nh; n++; }
+    var nf = liveUrl(det.flv); if (nf !== det.flv) { det.flv = nf; n++; }
+    arr = det.urls;
+    if (Array.isArray(arr)) {
       for (i = 0; i < arr.length; i++) {
         u = arr[i];
         if (!u) continue;
+        var uh = liveUrl(u.hls); if (uh !== u.hls) { u.hls = uh; n++; }
+        var uf = liveUrl(u.flv); if (uf !== u.flv) { u.flv = uf; n++; }
         if (u.vip !== false) { u.vip = false; n++; }
-        if (best && u.type === 0) { u.hls = best.hls; u.flv = best.flv || ""; n++; }
+        if (u.type === 2 && u.hls) best = u;
+      }
+      if (!best) for (i = 0; i < arr.length; i++) if (arr[i] && arr[i].type === 1 && arr[i].hls) { best = arr[i]; break; }
+      if (!best) for (i = 0; i < arr.length; i++) if (arr[i] && arr[i].hls) { best = arr[i]; break; }
+      // 补一条 type:0：站点只有 list.length>1 时才把「超清」设成当前档，
+      // 单独一条 type:2 会被它掉回 0。
+      var hasStd = false;
+      for (i = 0; i < arr.length; i++) if (arr[i] && arr[i].type === 0) hasStd = true;
+      if (best && !hasStd) {
+        arr.push({ type: 0, title: "标清", hls: best.hls, flv: best.flv || "", key: best.key || "", decode: best.decode || "", etype: best.etype || "", streamId: best.streamId || "", vip: false });
+        n++;
       }
     }
     if (n) HITS.live++;
