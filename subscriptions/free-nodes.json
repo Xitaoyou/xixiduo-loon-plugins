@@ -2,16 +2,16 @@
   "connection_tested": true,
   "test_method": "2 of 3 independent HTTPS providers; at least 2 AI probes; TLS verified",
   "tested_from": "GitHub Actions runner",
-  "candidates": 1205,
-  "unreachable": 528,
+  "candidates": 2087,
+  "unreachable": 1062,
   "endpoint_rejected": 0,
-  "ai_rejected": 602,
+  "ai_rejected": 771,
   "ai_min_pass": 2,
   "filter_policy": "weighted-best30-country4-v3",
   "sort_by": "Current and recent throughput weighted by compatible-exit success rate and bounded stability bonus; jitter, latency, quality",
-  "ai_qualified": 542,
-  "quality_qualified": 398,
-  "quality_rejected": 4,
+  "ai_qualified": 687,
+  "quality_qualified": 447,
+  "quality_rejected": 3,
   "country_best_count": 30,
   "country_limit": 4,
   "country_count": 11,
@@ -19,44 +19,44 @@
     "ai": [
       {
         "label": "AI推荐",
-        "node": "海外测｜🇺🇸 美国 20｜14ms · 2089.32Mbps",
-        "id": "8ec9ceae9adbc068e5ac1ef946150cb10adb96f68f0029c33c0221386e76fad5"
+        "node": "海外测｜🇺🇸 美国 46｜49ms · 1079.91Mbps",
+        "id": "4f844050e44de38ac595b77b92c1b9ff07b7722cf97fa995d780dc0fb39168c1"
       },
       {
         "label": "备选AI",
-        "node": "海外测｜🇺🇸 美国 21｜16ms · 1946.03Mbps",
-        "id": "cf8f33224c9c2588a7012ef740e500a1e998adec5bebc9d1d784479922c89bc4"
+        "node": "海外测｜🇺🇸 美国 93｜60ms · 770.35Mbps",
+        "id": "91b5dc8f0525093a48622e7b6a3de0d45ac5dcf5e81e179ddcecea4a8c77b8ce"
       }
     ],
     "media": [
       {
         "label": "流媒体推荐",
-        "node": "海外测｜🇨🇦 加拿大 23｜174ms · 303.29Mbps",
+        "node": "海外测｜🇨🇦 加拿大 23｜362ms · 98.27Mbps",
         "id": "76c4891d50402b80b4dff4517ffadc2bbff533f70bc51802606b9c9abf07ef13"
       },
       {
         "label": "备选流媒体",
-        "node": "海外测｜🇺🇸 美国 21｜16ms · 1946.03Mbps",
-        "id": "cf8f33224c9c2588a7012ef740e500a1e998adec5bebc9d1d784479922c89bc4"
+        "node": "海外测｜🇬🇧 英国 03｜421ms · 58.09Mbps",
+        "id": "2a7306dd91daba4dd54288e665bfc11340860b392440dfc9cf3062ba4143d590"
       }
     ],
     "download": [
       {
         "label": "下载推荐",
-        "node": "海外测｜🇺🇸 美国 20｜14ms · 2089.32Mbps",
-        "id": "8ec9ceae9adbc068e5ac1ef946150cb10adb96f68f0029c33c0221386e76fad5"
+        "node": "海外测｜🇺🇸 美国 46｜49ms · 1079.91Mbps",
+        "id": "4f844050e44de38ac595b77b92c1b9ff07b7722cf97fa995d780dc0fb39168c1"
       },
       {
         "label": "备选下载",
-        "node": "海外测｜🇺🇸 美国 21｜16ms · 1946.03Mbps",
-        "id": "cf8f33224c9c2588a7012ef740e500a1e998adec5bebc9d1d784479922c89bc4"
+        "node": "海外测｜🇺🇸 美国 93｜60ms · 770.35Mbps",
+        "id": "91b5dc8f0525093a48622e7b6a3de0d45ac5dcf5e81e179ddcecea4a8c77b8ce"
       }
     ],
     "clean_ip": [
       {
         "label": "纯净IP推荐",
-        "node": "海外测｜🇩🇪 德国 26｜444ms · 182.08Mbps",
-        "id": "d104391fc4b8195b0a905e9b2691adb16b774699fe4ba448adbd0d3c5e819857"
+        "node": "海外测｜🇳🇴 挪威 02｜637ms · 57.40Mbps",
+        "id": "ff327c655f74e7dfbb438919a43c29117c52bf1beedce9968ef5b84a3d3a0947"
       }
     ]
   },
@@ -67,39 +67,39 @@
     "YouTube Premium",
     "Prime Video"
   ],
-  "media_all_passed": 4,
+  "media_all_passed": 2,
   "media_service_passes": {
-    "Netflix": 29,
+    "Netflix": 28,
     "Disney+": 6,
-    "YouTube Premium": 21,
-    "Prime Video": 28
+    "YouTube Premium": 19,
+    "Prime Video": 24
   },
   "quality_labels": {
-    "机房": 29,
-    "低风险非机房": 1
+    "机房": 27,
+    "低风险非机房": 3
   },
   "node_results": [
     {
       "id": "423ae1ae8444688214f0b44343540a48c3b91795241e88fb87f70ee05f376607",
-      "name": "海外测｜🇨🇦 加拿大 17｜106ms · 393.58Mbps",
+      "name": "海外测｜🇨🇦 加拿大 17｜311ms · 101.78Mbps",
       "country": "CA",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 109
+          "latency_ms": 339
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 75
+          "latency_ms": 284
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 846
+          "latency_ms": 585
         }
       },
-      "latency_ms": 109,
+      "latency_ms": 339,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -122,106 +122,45 @@
         "pass_count": 3,
         "all_passed": false
       },
-      "download_mbps": 393.58,
+      "download_mbps": 101.78,
       "exit_ip": "134.195.198.212",
-      "basic_latency_ms": 106,
+      "basic_latency_ms": 311,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 358.225,
-      "observation_rounds": 2,
+      "conservative_mbps": 101.78,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 375.90250000000003,
+      "selection_score": 101.78,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        435.28,
-        393.58,
-        331.63
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "55f72e22e8a9dbcee1ecc437be01ce23beb43e8841f75c2a67b0caad1615f2ee",
-      "name": "海外测｜🇨🇦 加拿大 15｜96ms · 346.93Mbps",
-      "country": "CA",
-      "passed": true,
-      "pass_count": 3,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 170
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 102
-        },
-        "Gemini": {
-          "passed": true,
-          "latency_ms": 292
-        }
-      },
-      "latency_ms": 170,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": true,
-          "Prime Video": true
-        },
-        "pass_count": 3,
-        "all_passed": false
-      },
-      "download_mbps": 346.93,
-      "exit_ip": "192.99.151.230",
-      "basic_latency_ms": 96,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 305.7925,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 326.36125000000004,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        389.13,
-        346.93,
-        319.2
+        101.68,
+        101.78,
+        102.36
       ],
       "stability_weight": 1.0
     },
     {
       "id": "76c4891d50402b80b4dff4517ffadc2bbff533f70bc51802606b9c9abf07ef13",
-      "name": "海外测｜🇨🇦 加拿大 23｜174ms · 303.29Mbps",
+      "name": "海外测｜🇨🇦 加拿大 23｜362ms · 98.27Mbps",
       "country": "CA",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 1764
+          "latency_ms": 898
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 126
+          "latency_ms": 1375
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 787
+          "latency_ms": 760
         }
       },
-      "latency_ms": 787,
+      "latency_ms": 898,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -244,45 +183,45 @@
         "pass_count": 4,
         "all_passed": true
       },
-      "download_mbps": 303.29,
+      "download_mbps": 98.27,
       "exit_ip": "209.200.246.148",
-      "basic_latency_ms": 174,
+      "basic_latency_ms": 362,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 257.705,
-      "observation_rounds": 2,
+      "conservative_mbps": 98.27,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 280.4975,
+      "selection_score": 98.27,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        212.3,
-        323.2,
-        303.29
+        98.27,
+        99.12,
+        97.54
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "c140c661bac3a533fc7a064b34ab2040b8573208c0d2247b8450044245c62236",
-      "name": "海外测｜🇨🇦 加拿大 25｜84ms · 82.70Mbps",
+      "id": "55f72e22e8a9dbcee1ecc437be01ce23beb43e8841f75c2a67b0caad1615f2ee",
+      "name": "海外测｜🇨🇦 加拿大 15｜319ms · 87.94Mbps",
       "country": "CA",
       "passed": true,
-      "pass_count": 2,
+      "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 102
+          "latency_ms": 425
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 66
+          "latency_ms": 331
         },
         "Gemini": {
-          "passed": false,
-          "latency_ms": null
+          "passed": true,
+          "latency_ms": 603
         }
       },
-      "latency_ms": 84,
+      "latency_ms": 425,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -305,45 +244,45 @@
         "pass_count": 3,
         "all_passed": false
       },
-      "download_mbps": 82.7,
-      "exit_ip": "23.162.200.198",
-      "basic_latency_ms": 84,
+      "download_mbps": 87.94,
+      "exit_ip": "192.99.151.230",
+      "basic_latency_ms": 319,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 81.44,
-      "observation_rounds": 2,
+      "conservative_mbps": 87.94,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 82.07,
+      "selection_score": 87.94,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        82.7,
-        73.03,
-        86.37
+        15.26,
+        87.94,
+        90.94
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "974e0365dadb04e470ec8079f3e4dec772201d4f4a86f96f383ea6f4fd1ae364",
-      "name": "海外测｜🇩🇪 德国 31｜229ms · 348.41Mbps",
+      "id": "45fcbedadbc8c5a5959137fcff57544ebeb4176e5b5f10389622deebec68f41b",
+      "name": "海外测｜🇩🇪 德国 39｜316ms · 256.71Mbps",
       "country": "DE",
       "passed": true,
-      "pass_count": 2,
+      "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 315
+          "latency_ms": 433
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 270
+          "latency_ms": 356
         },
         "Gemini": {
-          "passed": false,
-          "latency_ms": null
+          "passed": true,
+          "latency_ms": 789
         }
       },
-      "latency_ms": 292,
+      "latency_ms": 433,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -366,45 +305,45 @@
         "pass_count": 3,
         "all_passed": false
       },
-      "download_mbps": 348.41,
+      "download_mbps": 256.71,
       "exit_ip": "46.20.105.110",
-      "basic_latency_ms": 229,
+      "basic_latency_ms": 316,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 314.2925,
-      "observation_rounds": 2,
+      "conservative_mbps": 256.71,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 331.35125000000005,
+      "selection_score": 256.71,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        109.32,
-        350.26,
-        348.41
+        71.11,
+        256.71,
+        263.91
       ],
       "stability_weight": 1.0
     },
     {
       "id": "d104391fc4b8195b0a905e9b2691adb16b774699fe4ba448adbd0d3c5e819857",
-      "name": "海外测｜🇩🇪 德国 26｜444ms · 182.08Mbps",
+      "name": "海外测｜🇩🇪 德国 26｜311ms · 202.34Mbps",
       "country": "DE",
       "passed": true,
       "pass_count": 2,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 498
+          "latency_ms": 396
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 564
+          "latency_ms": 310
         },
         "Gemini": {
           "passed": false,
           "latency_ms": null
         }
       },
-      "latency_ms": 531,
+      "latency_ms": 353,
       "quality": {
         "grade": 3,
         "risk_score": 0,
@@ -427,45 +366,45 @@
         "pass_count": 2,
         "all_passed": false
       },
-      "download_mbps": 182.08,
+      "download_mbps": 202.34,
       "exit_ip": "48.102.130.17",
-      "basic_latency_ms": 444,
+      "basic_latency_ms": 311,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 182.08,
+      "conservative_mbps": 202.34,
       "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 182.08,
+      "selection_score": 202.34,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        33.95,
-        279.94,
-        182.08
+        70.59,
+        202.34,
+        269.06
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "c5987b8f38079b2879025af047d65e2b15a094b89f2c86013272d9b1dd31a694",
-      "name": "海外测｜🇩🇪 德国 04｜369ms · 82.86Mbps",
+      "id": "de76768612e4443644c589564acb69d3bb70524bf45956f9bd195c17ea33898c",
+      "name": "海外测｜🇩🇪 德国 06｜570ms · 57.07Mbps",
       "country": "DE",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 455
+          "latency_ms": 646
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 368
+          "latency_ms": 573
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 731
+          "latency_ms": 1043
         }
       },
-      "latency_ms": 455,
+      "latency_ms": 646,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -483,50 +422,50 @@
           "Netflix": true,
           "Disney+": false,
           "YouTube Premium": true,
-          "Prime Video": true
+          "Prime Video": false
         },
-        "pass_count": 3,
+        "pass_count": 2,
         "all_passed": false
       },
-      "download_mbps": 82.86,
-      "exit_ip": "193.108.117.61",
-      "basic_latency_ms": 369,
+      "download_mbps": 57.07,
+      "exit_ip": "185.177.229.95",
+      "basic_latency_ms": 570,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 78.69,
-      "observation_rounds": 2,
+      "conservative_mbps": 57.07,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 80.775,
+      "selection_score": 57.07,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        83.86,
-        80.41,
-        82.86
+        55.35,
+        57.07,
+        57.13
       ],
       "stability_weight": 1.0
     },
     {
       "id": "7a261638f4d8f30f9845d6244aefec025d169fe221be8077a3086ee55c8c0b69",
-      "name": "海外测｜🇩🇪 德国 03｜376ms · 82.10Mbps",
+      "name": "海外测｜🇩🇪 德国 03｜576ms · 56.97Mbps",
       "country": "DE",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 450
+          "latency_ms": 641
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 373
+          "latency_ms": 575
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 727
+          "latency_ms": 1073
         }
       },
-      "latency_ms": 450,
+      "latency_ms": 641,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -549,42 +488,164 @@
         "pass_count": 3,
         "all_passed": false
       },
-      "download_mbps": 82.1,
+      "download_mbps": 56.97,
       "exit_ip": "193.108.119.87",
-      "basic_latency_ms": 376,
+      "basic_latency_ms": 576,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 77.345,
-      "observation_rounds": 2,
+      "conservative_mbps": 56.97,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 79.7225,
+      "selection_score": 56.97,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        82.2,
-        82.1,
-        76.61
+        57.32,
+        56.97,
+        56.8
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "2b6eb8c90832334c26c41a1089593c6b89f6992bab7e6a01e7650a6d0402078a",
-      "name": "海外测｜🇫🇮 芬兰 06｜650ms · 94.46Mbps",
-      "country": "FI",
+      "id": "02582fd8bee43f7c1c61a55172b0d1336f2d97b63203571545305abb4345b9f6",
+      "name": "海外测｜🇪🇸 西班牙 08｜581ms · 57.72Mbps",
+      "country": "ES",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 614
+          "latency_ms": 672
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 914
+          "latency_ms": 581
         },
         "Gemini": {
           "passed": true,
+          "latency_ms": 1128
+        }
+      },
+      "latency_ms": 672,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": false,
+          "YouTube Premium": true,
+          "Prime Video": true
+        },
+        "pass_count": 3,
+        "all_passed": false
+      },
+      "download_mbps": 57.72,
+      "exit_ip": "212.227.235.66",
+      "basic_latency_ms": 581,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 57.72,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 57.72,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        57.72,
+        58.5,
+        55.97
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "5266b5e3356d42fee56d87beecb04e6ffe6c2d730cedf47e658d4ad3fbd679e6",
+      "name": "海外测｜🇫🇷 法国 26｜646ms · 59.22Mbps",
+      "country": "FR",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 692
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 627
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 945
+        }
+      },
+      "latency_ms": 692,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": false
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": 59.22,
+      "exit_ip": "51.75.127.75",
+      "basic_latency_ms": 646,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 59.22,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 59.22,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        59.22,
+        59.31,
+        58.91
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "f55f0433095a9b65d3a618a0f6982a450f19934d56c8fa3d6c636e089307410c",
+      "name": "海外测｜🇫🇷 法国 13｜573ms · 57.26Mbps",
+      "country": "FR",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
           "latency_ms": 640
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 575
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 1038
         }
       },
       "latency_ms": 640,
@@ -605,416 +666,50 @@
           "Netflix": true,
           "Disney+": false,
           "YouTube Premium": true,
-          "Prime Video": true
+          "Prime Video": false
         },
-        "pass_count": 3,
+        "pass_count": 2,
         "all_passed": false
       },
-      "download_mbps": 94.46,
-      "exit_ip": "2.26.87.58",
-      "basic_latency_ms": 650,
+      "download_mbps": 57.26,
+      "exit_ip": "23.162.152.127",
+      "basic_latency_ms": 573,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 146.29,
-      "observation_rounds": 2,
+      "conservative_mbps": 57.26,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 120.375,
+      "selection_score": 57.26,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        52.66,
-        94.46,
-        226.94
+        57.26,
+        57.11,
+        57.32
       ],
       "stability_weight": 1.0
     },
     {
       "id": "fa01629bd8e83c5af4992d2cda8dd2a97fd1994d951a251b4251b8db45dc1411",
-      "name": "海外测｜🇫🇷 法国 22｜380ms · 89.30Mbps",
-      "country": "FR",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 437
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 356
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 396,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": true,
-          "Prime Video": true
-        },
-        "pass_count": 3,
-        "all_passed": false
-      },
-      "download_mbps": 89.3,
-      "exit_ip": "167.17.64.42",
-      "basic_latency_ms": 380,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 89.3,
-      "observation_rounds": 1,
-      "observation_span_hours": 0.0,
-      "selection_score": 89.3,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        90.07,
-        87.86,
-        89.3
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "a4215ba863ad01cee83774c5aabaf3c1e87efa0cad43f46f1139af961da2ca7a",
-      "name": "海外测｜🇫🇷 法国 25｜375ms · 89.26Mbps",
+      "name": "海外测｜🇫🇷 法国 22｜610ms · 56.97Mbps",
       "country": "FR",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 433
+          "latency_ms": 666
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 357
+          "latency_ms": 590
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 746
+          "latency_ms": 1047
         }
       },
-      "latency_ms": 433,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": true,
-          "Prime Video": true
-        },
-        "pass_count": 3,
-        "all_passed": false
-      },
-      "download_mbps": 89.26,
-      "exit_ip": "172.99.189.133",
-      "basic_latency_ms": 375,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 89.26,
-      "observation_rounds": 1,
-      "observation_span_hours": 0.0,
-      "selection_score": 89.26,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        89.26,
-        89.93,
-        88.81
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "5b8f7ca43af8a376d8df20cd535c1ee9a8cffe8c638e6d9f964472b66eb32165",
-      "name": "海外测｜🇫🇷 法国 23｜447ms · 91.67Mbps",
-      "country": "FR",
-      "passed": true,
-      "pass_count": 3,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 514
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 450
-        },
-        "Gemini": {
-          "passed": true,
-          "latency_ms": 771
-        }
-      },
-      "latency_ms": 514,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": true,
-          "Prime Video": true
-        },
-        "pass_count": 3,
-        "all_passed": false
-      },
-      "download_mbps": 91.67,
-      "exit_ip": "103.82.101.209",
-      "basic_latency_ms": 447,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 81.92750000000001,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 86.79875000000001,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        91.67,
-        93.14,
-        91.32
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "03cca1c18a3117585cad799dbf521bc31ce8b5c4f339bdb4d17e4fbbf7a091ee",
-      "name": "海外测｜🇫🇷 法国 15｜351ms · 88.54Mbps",
-      "country": "FR",
-      "passed": true,
-      "pass_count": 3,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 414
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 336
-        },
-        "Gemini": {
-          "passed": true,
-          "latency_ms": 680
-        }
-      },
-      "latency_ms": 414,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": true,
-          "Prime Video": true
-        },
-        "pass_count": 3,
-        "all_passed": false
-      },
-      "download_mbps": 88.54,
-      "exit_ip": "23.162.152.127",
-      "basic_latency_ms": 351,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 83.71,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 86.125,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        88.54,
-        86.97,
-        88.6
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "57f67a93a0d6b118874c91e581b1a29d2b16c403bad8e82845225dd60ac0d92c",
-      "name": "海外测｜🇬🇧 英国 12｜332ms · 90.24Mbps",
-      "country": "GB",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 398
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 326
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 362,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": true,
-          "YouTube Premium": true,
-          "Prime Video": true
-        },
-        "pass_count": 4,
-        "all_passed": true
-      },
-      "download_mbps": 90.24,
-      "exit_ip": "136.176.68.34",
-      "basic_latency_ms": 332,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 84.75,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 87.495,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        90.24,
-        90.04,
-        91.51
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "d08de60f33cbba3b19efb7e8aa7dbd7f41755dd999f9aa0a4316ffe799271b5c",
-      "name": "海外测｜🇬🇧 英国 01｜353ms · 89.71Mbps",
-      "country": "GB",
-      "passed": true,
-      "pass_count": 3,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 406
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 346
-        },
-        "Gemini": {
-          "passed": true,
-          "latency_ms": 630
-        }
-      },
-      "latency_ms": 406,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": true,
-          "Prime Video": true
-        },
-        "pass_count": 3,
-        "all_passed": false
-      },
-      "download_mbps": 89.71,
-      "exit_ip": "149.7.16.228",
-      "basic_latency_ms": 353,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 80.4025,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 85.05625,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        89.71,
-        89.57,
-        95.07
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "7872eee6e70759e4650dbef5643720a0802e851a9421341d929d4f0b8db22f2e",
-      "name": "海外测｜🇬🇧 英国 10｜324ms · 85.23Mbps",
-      "country": "GB",
-      "passed": true,
-      "pass_count": 3,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 401
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 322
-        },
-        "Gemini": {
-          "passed": true,
-          "latency_ms": 648
-        }
-      },
-      "latency_ms": 401,
+      "latency_ms": 666,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1037,106 +732,45 @@
         "pass_count": 2,
         "all_passed": false
       },
-      "download_mbps": 85.23,
-      "exit_ip": "142.202.51.42",
-      "basic_latency_ms": 324,
+      "download_mbps": 56.97,
+      "exit_ip": "167.17.64.42",
+      "basic_latency_ms": 610,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 83.6175,
-      "observation_rounds": 2,
+      "conservative_mbps": 56.97,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 84.42375000000001,
+      "selection_score": 56.97,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        69.16,
-        89.05,
-        85.23
+        56.34,
+        57.56,
+        56.97
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "2a7306dd91daba4dd54288e665bfc11340860b392440dfc9cf3062ba4143d590",
-      "name": "海外测｜🇬🇧 英国 03｜264ms · 84.92Mbps",
+      "id": "ffc1589bfecbaaf968773cb37c1c1dbf91abc6fadc3ec1b1beb10cf77603f385",
+      "name": "海外测｜🇬🇧 英国 06｜572ms · 61.52Mbps",
       "country": "GB",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 324
+          "latency_ms": 622
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 249
+          "latency_ms": 546
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 627
+          "latency_ms": 3441
         }
       },
-      "latency_ms": 324,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": true,
-          "YouTube Premium": true,
-          "Prime Video": true
-        },
-        "pass_count": 4,
-        "all_passed": true
-      },
-      "download_mbps": 84.92,
-      "exit_ip": "142.202.51.22",
-      "basic_latency_ms": 264,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 73.27250000000001,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 79.09625,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        81.63,
-        87.56,
-        84.92
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "7153b71c8c5cd4818f10698a90ca8bd9e4d4ea9a3982f78fa5775720e76e1f8e",
-      "name": "海外测｜🇮🇹 意大利 11｜316ms · 70.75Mbps",
-      "country": "IT",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 898
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 309
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 604,
+      "latency_ms": 622,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1159,45 +793,106 @@
         "pass_count": 2,
         "all_passed": false
       },
-      "download_mbps": 70.75,
-      "exit_ip": "185.162.118.6",
-      "basic_latency_ms": 316,
+      "download_mbps": 61.52,
+      "exit_ip": "149.7.16.228",
+      "basic_latency_ms": 572,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 70.75,
+      "conservative_mbps": 61.52,
       "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 70.75,
+      "selection_score": 61.52,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        70.75,
-        71.45,
-        69.58
+        61.52,
+        61.75,
+        54.95
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "83b038ab68c6c2bcbaa26b38f47f14f8f4c8ef60c795e74b7b4413242753eb77",
-      "name": "海外测｜🇮🇹 意大利 04｜477ms · 71.59Mbps",
-      "country": "IT",
+      "id": "7872eee6e70759e4650dbef5643720a0802e851a9421341d929d4f0b8db22f2e",
+      "name": "海外测｜🇬🇧 英国 10｜530ms · 60.75Mbps",
+      "country": "GB",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 603
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 544
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 2068
+        }
+      },
+      "latency_ms": 603,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": false,
+          "YouTube Premium": true,
+          "Prime Video": true
+        },
+        "pass_count": 3,
+        "all_passed": false
+      },
+      "download_mbps": 60.75,
+      "exit_ip": "142.202.51.42",
+      "basic_latency_ms": 530,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 60.75,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 60.75,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        60.75,
+        61.54,
+        60.58
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "2a7306dd91daba4dd54288e665bfc11340860b392440dfc9cf3062ba4143d590",
+      "name": "海外测｜🇬🇧 英国 03｜421ms · 58.09Mbps",
+      "country": "GB",
       "passed": true,
       "pass_count": 2,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 546
+          "latency_ms": 606
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 459
+          "latency_ms": 409
         },
         "Gemini": {
           "passed": false,
           "latency_ms": null
         }
       },
-      "latency_ms": 502,
+      "latency_ms": 508,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1214,51 +909,51 @@
         "services": {
           "Netflix": true,
           "Disney+": true,
-          "YouTube Premium": false,
+          "YouTube Premium": true,
           "Prime Video": true
         },
-        "pass_count": 3,
-        "all_passed": false
+        "pass_count": 4,
+        "all_passed": true
       },
-      "download_mbps": 71.59,
-      "exit_ip": "2a02:27ae:8000::739",
-      "basic_latency_ms": 477,
+      "download_mbps": 58.09,
+      "exit_ip": "142.202.51.22",
+      "basic_latency_ms": 421,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 66.4825,
-      "observation_rounds": 2,
+      "conservative_mbps": 58.09,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 69.03625,
+      "selection_score": 58.09,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        71.01,
-        71.59,
-        72.53
+        57.72,
+        58.28,
+        58.09
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "7a422c216bf1feb835cdbe5fe5604ce7414b4fa7c64412d0c3af840b7c2eca93",
-      "name": "海外测｜🇯🇵 日本 23｜452ms · 45.61Mbps",
+      "id": "1fab2dae02716bb1528f2dab9aeb1c586abe93e6946b563efadb0c1ade74a00c",
+      "name": "海外测｜🇯🇵 日本 27｜627ms · 73.24Mbps",
       "country": "JP",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 528
+          "latency_ms": 665
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 455
+          "latency_ms": 634
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 1017
+          "latency_ms": 992
         }
       },
-      "latency_ms": 528,
+      "latency_ms": 665,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1281,167 +976,45 @@
         "pass_count": 3,
         "all_passed": false
       },
-      "download_mbps": 45.61,
-      "exit_ip": "2600:3c18::2000:69ff:fef0:bda3",
-      "basic_latency_ms": 452,
+      "download_mbps": 73.24,
+      "exit_ip": "203.190.0.187",
+      "basic_latency_ms": 627,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 47.195,
-      "observation_rounds": 2,
+      "conservative_mbps": 73.24,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 46.4025,
+      "selection_score": 73.24,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        50.63,
-        41.41,
-        45.61
+        73.37,
+        42.53,
+        73.24
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "4e6263dd42f8ed139a30c7fda2aac49cffee1a564feecf5f6403a19905e08e5e",
-      "name": "海外测｜🇳🇱 荷兰 09｜182ms · 466.23Mbps",
-      "country": "NL",
+      "id": "d5d90356e89dd81c88e82c183468b6860669163b9560506c129fbb876f9b4d26",
+      "name": "海外测｜🇯🇵 日本 28｜595ms · 72.62Mbps",
+      "country": "JP",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 266
+          "latency_ms": 615
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 189
+          "latency_ms": 593
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 769
+          "latency_ms": 1031
         }
       },
-      "latency_ms": 266,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": true
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": 466.23,
-      "exit_ip": "50.7.95.228",
-      "basic_latency_ms": 182,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 439.46250000000003,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 452.84625000000005,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        128.38,
-        466.23,
-        469.76
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "b6de738068868807798741c4c5ec763d1169acf3b7dc9af3eebc614722ec4296",
-      "name": "海外测｜🇳🇱 荷兰 24｜182ms · 477.22Mbps",
-      "country": "NL",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 260
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 192
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 226,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": true
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": 477.22,
-      "exit_ip": "171.22.183.158",
-      "basic_latency_ms": 182,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 418.5025,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 447.86125000000004,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        104.36,
-        497.71,
-        477.22
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "b28efb3ac0c2a5359a4d89028e990592b9d6b5ef7ce89f71d98a9d41ab5e8288",
-      "name": "海外测｜🇳🇱 荷兰 36｜273ms · 83.47Mbps",
-      "country": "NL",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 338
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 267
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 302,
+      "latency_ms": 615,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1459,172 +1032,50 @@
           "Netflix": true,
           "Disney+": false,
           "YouTube Premium": true,
-          "Prime Video": false
+          "Prime Video": true
         },
-        "pass_count": 2,
+        "pass_count": 3,
         "all_passed": false
       },
-      "download_mbps": 83.47,
-      "exit_ip": "193.29.139.152",
-      "basic_latency_ms": 273,
+      "download_mbps": 72.62,
+      "exit_ip": "203.190.0.172",
+      "basic_latency_ms": 595,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 83.47,
+      "conservative_mbps": 72.62,
       "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 83.47,
+      "selection_score": 72.62,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        81.61,
-        83.47,
-        84.68
+        72.62,
+        69.96,
+        72.95
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "f1b6f4cfbae2c37fabeadb05349c57ad2bafe8ddf58b37e6ed7ea5901776f554",
-      "name": "海外测｜🇳🇱 荷兰 37｜279ms · 83.26Mbps",
-      "country": "NL",
+      "id": "5deb216582e3611e22bbabb74552c52e0e35ad464f30caa94b5d7d611a093018",
+      "name": "海外测｜🇯🇵 日本 08｜455ms · 70.36Mbps",
+      "country": "JP",
       "passed": true,
       "pass_count": 2,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 336
+          "latency_ms": 546
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 266
+          "latency_ms": 468
         },
         "Gemini": {
           "passed": false,
           "latency_ms": null
         }
       },
-      "latency_ms": 301,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": true
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": 83.26,
-      "exit_ip": "193.29.139.161",
-      "basic_latency_ms": 279,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 83.26,
-      "observation_rounds": 1,
-      "observation_span_hours": 0.0,
-      "selection_score": 83.26,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        83.26,
-        85.34,
-        76.54
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "248008ca1ae978465b79d7f9d0c1a0a538a8cedb6c04dad7814caeecbc7d182c",
-      "name": "海外测｜🇸🇪 瑞典 10｜483ms · 71.30Mbps",
-      "country": "SE",
-      "passed": true,
-      "pass_count": 3,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 539
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 546
-        },
-        "Gemini": {
-          "passed": true,
-          "latency_ms": 789
-        }
-      },
-      "latency_ms": 546,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": false,
-          "YouTube Premium": false,
-          "Prime Video": true
-        },
-        "pass_count": 2,
-        "all_passed": false
-      },
-      "download_mbps": 71.3,
-      "exit_ip": "138.199.55.246",
-      "basic_latency_ms": 483,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 67.6775,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 69.48875,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        56.15,
-        71.31,
-        71.3
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "349a0e2696d9ceea78a65d266c4833078680028349fb2ff163c77cd1a4c98934",
-      "name": "海外测｜🇸🇬 新加坡 05｜718ms · 31.41Mbps",
-      "country": "SG",
-      "passed": true,
-      "pass_count": 3,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 1075
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 700
-        },
-        "Gemini": {
-          "passed": true,
-          "latency_ms": 1415
-        }
-      },
-      "latency_ms": 1075,
+      "latency_ms": 507,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1647,45 +1098,45 @@
         "pass_count": 2,
         "all_passed": false
       },
-      "download_mbps": 31.41,
-      "exit_ip": "149.88.23.202",
-      "basic_latency_ms": 718,
+      "download_mbps": 70.36,
+      "exit_ip": "158.101.151.157",
+      "basic_latency_ms": 455,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 32.71,
-      "observation_rounds": 2,
+      "conservative_mbps": 70.36,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 32.06,
+      "selection_score": 70.36,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        30.67,
-        31.65,
-        31.41
+        70.36,
+        70.29,
+        70.56
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "8ec9ceae9adbc068e5ac1ef946150cb10adb96f68f0029c33c0221386e76fad5",
-      "name": "海外测｜🇺🇸 美国 20｜14ms · 2089.32Mbps",
-      "country": "US",
+      "id": "f8a7d1796c86c113de753aa53cf8b691ad6f3dcf60df18ff782b872710d872cf",
+      "name": "海外测｜🇯🇵 日本 18｜469ms · 66.80Mbps",
+      "country": "JP",
       "passed": true,
-      "pass_count": 3,
+      "pass_count": 2,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 51
+          "latency_ms": 557
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 14
+          "latency_ms": 469
         },
         "Gemini": {
-          "passed": true,
-          "latency_ms": 149
+          "passed": false,
+          "latency_ms": null
         }
       },
-      "latency_ms": 51,
+      "latency_ms": 513,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1708,106 +1159,45 @@
         "pass_count": 3,
         "all_passed": false
       },
-      "download_mbps": 2089.32,
-      "exit_ip": "45.86.51.142",
-      "basic_latency_ms": 14,
+      "download_mbps": 66.8,
+      "exit_ip": "161.33.20.255",
+      "basic_latency_ms": 469,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 789.1275,
-      "observation_rounds": 2,
+      "conservative_mbps": 66.8,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 1439.22375,
+      "selection_score": 66.8,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        2478.08,
-        1813.07,
-        2089.32
+        66.8,
+        66.31,
+        68.76
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "cf8f33224c9c2588a7012ef740e500a1e998adec5bebc9d1d784479922c89bc4",
-      "name": "海外测｜🇺🇸 美国 21｜16ms · 1946.03Mbps",
-      "country": "US",
+      "id": "0fd357357c669af329dcc13209f76e6739d7c59d4c9f6e22a95029ce5d78edd0",
+      "name": "海外测｜🇱🇻 LV 01｜373ms · 169.16Mbps",
+      "country": "LV",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 90
+          "latency_ms": 476
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 16
+          "latency_ms": 357
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 159
+          "latency_ms": 840
         }
       },
-      "latency_ms": 90,
-      "quality": {
-        "grade": 2,
-        "risk_score": 0,
-        "label": "机房",
-        "flags": {
-          "is_vpn": false,
-          "is_tor": false,
-          "is_proxy": false,
-          "is_datacenter": true
-        },
-        "source": "ipquery.io"
-      },
-      "media": {
-        "services": {
-          "Netflix": true,
-          "Disney+": true,
-          "YouTube Premium": true,
-          "Prime Video": true
-        },
-        "pass_count": 4,
-        "all_passed": true
-      },
-      "download_mbps": 1946.03,
-      "exit_ip": "185.230.230.142",
-      "basic_latency_ms": 16,
-      "stable": false,
-      "success_rate": 1.0,
-      "conservative_mbps": 819.4925000000001,
-      "observation_rounds": 2,
-      "observation_span_hours": 0.0,
-      "selection_score": 1382.76125,
-      "measurement_profile": "steady-v1-3x8MiB-body-time",
-      "measurement_environment": "github-ubuntu-x64/US",
-      "download_samples_mbps": [
-        1085.82,
-        2174.34,
-        1946.03
-      ],
-      "stability_weight": 1.0
-    },
-    {
-      "id": "9171a14ed03cc2920a6c750ccd1f920e1eb5994b6f9b29a046c40c6c495ac866",
-      "name": "海外测｜🇺🇸 美国 75｜60ms · 1538.42Mbps",
-      "country": "US",
-      "passed": true,
-      "pass_count": 2,
-      "services": {
-        "ChatGPT": {
-          "passed": true,
-          "latency_ms": 161
-        },
-        "Claude": {
-          "passed": true,
-          "latency_ms": 82
-        },
-        "Gemini": {
-          "passed": false,
-          "latency_ms": null
-        }
-      },
-      "latency_ms": 122,
+      "latency_ms": 476,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1830,45 +1220,411 @@
         "pass_count": 2,
         "all_passed": false
       },
-      "download_mbps": 1538.42,
-      "exit_ip": "40.160.86.43",
-      "basic_latency_ms": 60,
+      "download_mbps": 169.16,
+      "exit_ip": "2a0c:16c1:1:1500:225:c2ff:fe00:2a",
+      "basic_latency_ms": 373,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 627.23,
-      "observation_rounds": 2,
+      "conservative_mbps": 169.16,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 1082.825,
+      "selection_score": 169.16,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        171.6,
-        1538.42,
-        1788.47
+        68.68,
+        194.59,
+        169.16
       ],
       "stability_weight": 1.0
     },
     {
-      "id": "c0f69fea5709341faabb8fccc53d625d6305445424c39193eb03720a71c58e03",
-      "name": "海外测｜🇺🇸 美国 95｜65ms · 1544.51Mbps",
-      "country": "US",
+      "id": "b6de738068868807798741c4c5ec763d1169acf3b7dc9af3eebc614722ec4296",
+      "name": "海外测｜🇳🇱 荷兰 24｜284ms · 377.97Mbps",
+      "country": "NL",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 356
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 286
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 321,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 2,
+        "all_passed": false
+      },
+      "download_mbps": 377.97,
+      "exit_ip": "171.22.183.158",
+      "basic_latency_ms": 284,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 377.97,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 377.97,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        81.27,
+        378.08,
+        377.97
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "2f3f48408c7edbb47eea4ef616c7c58d59a4b05d179eda9ea95b3ea6c961e454",
+      "name": "海外测｜🇳🇱 荷兰 38｜290ms · 363.08Mbps",
+      "country": "NL",
       "passed": true,
       "pass_count": 3,
       "services": {
         "ChatGPT": {
           "passed": true,
-          "latency_ms": 128
+          "latency_ms": 368
         },
         "Claude": {
           "passed": true,
-          "latency_ms": 62
+          "latency_ms": 293
         },
         "Gemini": {
           "passed": true,
-          "latency_ms": 165
+          "latency_ms": 684
         }
       },
-      "latency_ms": 128,
+      "latency_ms": 368,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": true,
+          "YouTube Premium": false,
+          "Prime Video": false
+        },
+        "pass_count": 2,
+        "all_passed": false
+      },
+      "download_mbps": 363.08,
+      "exit_ip": "89.105.218.112",
+      "basic_latency_ms": 290,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 363.08,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 363.08,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        79.11,
+        363.08,
+        377.94
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "4e6263dd42f8ed139a30c7fda2aac49cffee1a564feecf5f6403a19905e08e5e",
+      "name": "海外测｜🇳🇱 荷兰 09｜298ms · 296.96Mbps",
+      "country": "NL",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 372
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 300
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 1681
+        }
+      },
+      "latency_ms": 372,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": false
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": 296.96,
+      "exit_ip": "50.7.95.228",
+      "basic_latency_ms": 298,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 296.96,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 296.96,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        75.83,
+        296.96,
+        297.6
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "49924e88d702bedccb09ab8221d7a01ef6873ad85493535a7c253d277aef9187",
+      "name": "海外测｜🇳🇱 荷兰 39｜576ms · 61.56Mbps",
+      "country": "NL",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 660
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 586
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 880
+        }
+      },
+      "latency_ms": 660,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": true,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 3,
+        "all_passed": false
+      },
+      "download_mbps": 61.56,
+      "exit_ip": "216.57.105.110",
+      "basic_latency_ms": 576,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 61.56,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 61.56,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        61.02,
+        61.56,
+        61.64
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "e26b751b30b6ea70bc08cb4c22500b013ff169f4975d1bf27b4397b94a7cce72",
+      "name": "海外测｜🇳🇴 挪威 01｜642ms · 57.59Mbps",
+      "country": "NO",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 894
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 621
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 1147
+        }
+      },
+      "latency_ms": 894,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": false,
+          "YouTube Premium": true,
+          "Prime Video": true
+        },
+        "pass_count": 3,
+        "all_passed": false
+      },
+      "download_mbps": 57.59,
+      "exit_ip": "91.217.206.61",
+      "basic_latency_ms": 642,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 57.59,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 57.59,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        57.91,
+        57.59,
+        57.24
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "ff327c655f74e7dfbb438919a43c29117c52bf1beedce9968ef5b84a3d3a0947",
+      "name": "海外测｜🇳🇴 挪威 02｜637ms · 57.40Mbps",
+      "country": "NO",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 728
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 620
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 1115
+        }
+      },
+      "latency_ms": 728,
+      "quality": {
+        "grade": 3,
+        "risk_score": 0,
+        "label": "低风险非机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": false
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": true,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 3,
+        "all_passed": false
+      },
+      "download_mbps": 57.4,
+      "exit_ip": "185.181.61.35",
+      "basic_latency_ms": 637,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 57.4,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 57.4,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        56.99,
+        57.72,
+        57.4
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "ea18bf85eee82071173429fae916b7e79bc369dee25de5c009efaee0749e9be1",
+      "name": "海外测｜🇸🇬 新加坡 17｜393ms · 223.68Mbps",
+      "country": "SG",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 500
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 378
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 1486
+        }
+      },
+      "latency_ms": 500,
       "quality": {
         "grade": 2,
         "risk_score": 0,
@@ -1891,35 +1647,279 @@
         "pass_count": 3,
         "all_passed": false
       },
-      "download_mbps": 1544.51,
-      "exit_ip": "108.181.133.97",
-      "basic_latency_ms": 65,
+      "download_mbps": 223.68,
+      "exit_ip": "66.90.116.144",
+      "basic_latency_ms": 393,
       "stable": false,
       "success_rate": 1.0,
-      "conservative_mbps": 616.2275,
-      "observation_rounds": 2,
+      "conservative_mbps": 223.68,
+      "observation_rounds": 1,
       "observation_span_hours": 0.0,
-      "selection_score": 1080.36875,
+      "selection_score": 223.68,
       "measurement_profile": "steady-v1-3x8MiB-body-time",
       "measurement_environment": "github-ubuntu-x64/US",
       "download_samples_mbps": [
-        2725.12,
-        1544.51,
-        853.25
+        55.48,
+        269.54,
+        223.68
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "4f844050e44de38ac595b77b92c1b9ff07b7722cf97fa995d780dc0fb39168c1",
+      "name": "海外测｜🇺🇸 美国 46｜49ms · 1079.91Mbps",
+      "country": "US",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 86
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 72
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 606
+        }
+      },
+      "latency_ms": 86,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": false,
+          "YouTube Premium": true,
+          "Prime Video": true
+        },
+        "pass_count": 3,
+        "all_passed": false
+      },
+      "download_mbps": 1079.91,
+      "exit_ip": "95.215.201.142",
+      "basic_latency_ms": 49,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 1079.91,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 1079.91,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        1050.84,
+        1117.25,
+        1079.91
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "91b5dc8f0525093a48622e7b6a3de0d45ac5dcf5e81e179ddcecea4a8c77b8ce",
+      "name": "海外测｜🇺🇸 美国 93｜60ms · 770.35Mbps",
+      "country": "US",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 77
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 63
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 168
+        }
+      },
+      "latency_ms": 77,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": false,
+          "YouTube Premium": true,
+          "Prime Video": true
+        },
+        "pass_count": 3,
+        "all_passed": false
+      },
+      "download_mbps": 770.35,
+      "exit_ip": "108.181.0.177",
+      "basic_latency_ms": 60,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 770.35,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 770.35,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        778.14,
+        714.19,
+        770.35
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "827518c62c609604fbb6c3535237b035f7ec4e49787aaab7be79978d420358ed",
+      "name": "海外测｜🇺🇸 美国 91｜55ms · 744.69Mbps",
+      "country": "US",
+      "passed": true,
+      "pass_count": 2,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 100
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 74
+        },
+        "Gemini": {
+          "passed": false,
+          "latency_ms": null
+        }
+      },
+      "latency_ms": 87,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": false,
+          "Disney+": false,
+          "YouTube Premium": false,
+          "Prime Video": true
+        },
+        "pass_count": 1,
+        "all_passed": false
+      },
+      "download_mbps": 744.69,
+      "exit_ip": "38.145.220.193",
+      "basic_latency_ms": 55,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 744.69,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 744.69,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        739.45,
+        842.97,
+        744.69
+      ],
+      "stability_weight": 1.0
+    },
+    {
+      "id": "c99a447c2c9d187114251c40844474b217e29bd0d3e42236415571ca962b9d20",
+      "name": "海外测｜🇺🇸 美国 96｜95ms · 694.49Mbps",
+      "country": "US",
+      "passed": true,
+      "pass_count": 3,
+      "services": {
+        "ChatGPT": {
+          "passed": true,
+          "latency_ms": 117
+        },
+        "Claude": {
+          "passed": true,
+          "latency_ms": 92
+        },
+        "Gemini": {
+          "passed": true,
+          "latency_ms": 585
+        }
+      },
+      "latency_ms": 117,
+      "quality": {
+        "grade": 2,
+        "risk_score": 0,
+        "label": "机房",
+        "flags": {
+          "is_vpn": false,
+          "is_tor": false,
+          "is_proxy": false,
+          "is_datacenter": true
+        },
+        "source": "ipquery.io"
+      },
+      "media": {
+        "services": {
+          "Netflix": true,
+          "Disney+": false,
+          "YouTube Premium": true,
+          "Prime Video": true
+        },
+        "pass_count": 3,
+        "all_passed": false
+      },
+      "download_mbps": 694.49,
+      "exit_ip": "173.244.56.9",
+      "basic_latency_ms": 95,
+      "stable": false,
+      "success_rate": 1.0,
+      "conservative_mbps": 694.49,
+      "observation_rounds": 1,
+      "observation_span_hours": 0.0,
+      "selection_score": 694.49,
+      "measurement_profile": "steady-v1-3x8MiB-body-time",
+      "measurement_environment": "github-ubuntu-x64/US",
+      "download_samples_mbps": [
+        659.56,
+        701.2,
+        694.49
       ],
       "stability_weight": 1.0
     }
   ],
   "countries": {
-    "CA": 4,
+    "CA": 3,
     "DE": 4,
-    "FI": 1,
-    "FR": 4,
-    "GB": 4,
-    "IT": 2,
-    "JP": 1,
+    "ES": 1,
+    "FR": 3,
+    "GB": 3,
+    "JP": 4,
+    "LV": 1,
     "NL": 4,
-    "SE": 1,
+    "NO": 2,
     "SG": 1,
     "US": 4
   },
@@ -1927,45 +1927,45 @@
   "node_limit": 30,
   "edition": "overseas",
   "subscription_name": "免费节点海外版",
-  "updated_at": "2026-12-06T09:01:05.492494+00:00",
+  "updated_at": "2026-12-08T04:12:18.228459+00:00",
   "nodes": 30,
   "protocols": {
-    "Shadowsocks": 11,
-    "VLESS": 7,
-    "VMess": 7,
-    "Hysteria2": 5
+    "Shadowsocks": 6,
+    "VLESS": 11,
+    "Hysteria2": 7,
+    "VMess": 6
   },
   "published_rows": 38,
-  "cycle": "1223c132e63c13d76593",
-  "source_version": "78ecc9dbd95a52a159eca261c31498104b83e486",
+  "cycle": "20bda5af03438e416e73",
+  "source_version": "a14d69d3b07b39bf53ad50d9a44888f73e3e6710",
   "source_error": null,
   "pool": {
-    "cooldown": 1962,
-    "active": 632,
-    "isolated": 529,
-    "slow": 309,
-    "restricted": 67
+    "cooldown": 1848,
+    "active": 801,
+    "isolated": 674,
+    "restricted": 67,
+    "slow": 222
   },
   "merge": {
-    "reject_unsupported cipher": 109,
-    "new": 16,
-    "reject_invalid_or_nonportable": 71,
-    "reject_unsupported options": 2234,
-    "reject_insecure tls": 1031,
+    "reject_unsupported cipher": 259,
+    "reject_unsupported options": 2397,
+    "reject_insecure tls": 851,
     "restricted": 19,
     "restricted_unparsed": 10,
-    "duplicates": 3318,
-    "reject_unsupported transport": 135,
-    "reject_unsupported fingerprint": 115
+    "new": 113,
+    "duplicates": 3525,
+    "reject_unsupported transport": 175,
+    "reject_invalid_or_nonportable": 80,
+    "reject_unsupported fingerprint": 235
   },
-  "checked": 1205,
-  "reachable_checked": 677,
-  "active_candidates": 632,
+  "checked": 2087,
+  "reachable_checked": 1025,
+  "active_candidates": 801,
   "selection_phase": "weighted",
   "measurement_profile": "steady-v1-3x8MiB-body-time",
   "measurement_environment": {
     "country": "US",
-    "direct_mbps": 2134.91,
+    "direct_mbps": 840.86,
     "profile": "github-ubuntu-x64/US"
   },
   "thresholds": {
@@ -1980,5 +1980,5 @@
     "full_bonus_rounds": 3,
     "full_bonus_span_hours": 12
   },
-  "workflow_run": "https://github.com/Xitaoyou/xixiduo-loon-plugins/actions/runs/47624763440"
+  "workflow_run": "https://github.com/Xitaoyou/xixiduo-loon-plugins/actions/runs/47969880572"
 }
