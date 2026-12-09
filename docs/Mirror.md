@@ -25,7 +25,8 @@ https://cdn.jsdelivr.net/gh/Xitaoyou/xixiduo-loon-plugins@main/
 
 ## 注意
 
-- jsDelivr 对 `@main` 这类分支地址有缓存，一般 12 小时。刚更新完还看不到新版，是缓存没到期，不是没推上去。
+- jsDelivr 对分支地址（`@main`）有缓存，一般 12 小时。刚更新完还看不到新版，是缓存没到期，不是没推上去。
+- 日常用 `@main`；想稳，打 tag 后用 `@版本号`，tag 地址的缓存行为更可预期。
 - 想立刻刷新，打开 `https://purge.jsdelivr.net/gh/Xitaoyou/xixiduo-loon-plugins@main/<路径>`。
 - 分支地址随时会变，追求稳定可以等打 tag 后用 `@<tag>`。
 
