@@ -104,7 +104,7 @@ iOS 上的去广告、会员权益和代理分流，一个 Loon 全搞定。每�
 | 脚本 | 装完什么效果 | 安装 |
 | --- | --- | --- |
 | **Kubb TV** | 播放页会员态、广告清理；碰到假档位自动搜同名高清，进播放页静默预搜，1080P 直连 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/kubb-vip.user.js) |
-| **欧乐影院** | 解锁全部会员权益、给空壳条目补真链、按片长认出正片、高清/超清双档真实可切、拖进度条不再卡（1080 首字节超时先同 URL 重试、再换 720 同索引孪生）、PC 自动切超清真的生效、去水印和广告位 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/olevod-vip.user.js) · [说明](docs/Olevod-VIP.md) |
+| **欧乐影院** | 解锁全部会员权益、给空壳条目补真链、按片长认出正片、高清/超清双档真实可切、打开就是 1080（起播档直接写超清，720 留作手动档）、拖进度条不再卡（首字节超时先同 URL 重试再换 720 同索引孪生）、去水印和广告位 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/olevod-vip.user.js) · [说明](docs/Olevod-VIP.md) |
 
 ## 节点订阅
 
