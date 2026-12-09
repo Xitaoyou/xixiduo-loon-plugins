@@ -48,14 +48,27 @@ iOS 去广告、会员权益、代理分流，一个仓库装完。点一下导�
 
 ## 会员解锁
 
-| 插件 | 作用 | 安装 |
-| --- | --- | --- |
-| **夸克网盘** · 增强 | 清晰度择优、直链抓取、会员态字段、广告位清空，一次遍历全做 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FQuarkEnhance.plugin) · [说明](docs/QuarkEnhance.md) |
-| **Wink** · 会员解锁 | 会员态置真、AI 次数配额抬升、排队文案抹平 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FWink_VIP.plugin) · [说明](docs/Wink-VIP.md) |
-| **轻听英语** · 会员解锁 | 无限在线收听与下载、词根 / 柯林斯词典权益 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FQingTing_English_VIP.plugin) · [说明](docs/QingTing-English-VIP.md) |
-| **一木记账** · 永久会员 | 会员类型改为永久，到期时间推到 2099 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FYimu_Bookkeeping_Loon_2.6.0.plugin) |
+装上之后，App 里的会员图标会亮、会员功能能点开。**只有本机能看到的才改得动**——需要服务器点头的（付费音频的字节、云端模板、AI 算力排队、CDN 限速）改不了，那部分照旧按你真实账号走。
 
-> 这类插件只改 App 本机读到的响应。服务端二次校验的能力（付费内容字节、算力队列、限速）改不动，能不能用取决于 App 的实现，说明文档里写清了边界。
+| 应用 | 装完什么效果 | 支持版本 | 导入 |
+| --- | --- | --- | --- |
+| **夸克网盘** | 会员入口和倍速菜单出现，视频默认最高清晰度，广告位清空，能一键抓下载直链；下载并发可以往上抬（默认 32，别超 64，超了反而掉速） | 不限版本，按内容识别，夸克改名换路径也不容易失效 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FQuarkEnhance.plugin) · [说明](docs/QuarkEnhance.md) |
+| **Wink** | 会员图标亮起，购买页显示已购，AI 修复的次数不再显示为 0，排队提示可以不弹 | 不限版本（改版后按内容兜底，认不出就原样放行） | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FWink_VIP.plugin) · [说明](docs/Wink-VIP.md) |
+| **轻听英语** | 无限在线收听、下载额度拉满、词根和柯林斯词典解锁、购买页显示已买 | **1.9.1、2.0.6**。2.0.6 要开着「V3 加密响应降级」，界面报错就关掉它，只留明文接口 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FQingTing_English_VIP.plugin) · [说明](docs/QingTing-English-VIP.md) |
+| **一木记账** | 会员类型显示永久会员，到期时间 2099 年 | **2.6.2 有人实测可用**；其他版本自己试，改版后可能失效 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FYimu_Bookkeeping_Loon_2.6.0.plugin) |
+
+<details>
+<summary><b>哪些真能用，哪些只是看着变了</b></summary>
+
+| 能用的 | 只是看着变了 |
+| --- | --- |
+| 界面上的会员标识、门槛按钮、菜单项 | 需要服务器下发内容的（付费课程音频、云端模板、AI 出图） |
+| 客户端自己算的配额、次数、清晰度排序 | 服务器按真实账号算的配额、排队、CDN 限速 |
+| 已经发给你的数据里的排序和过滤 | 服务器根本没发给你的流和文件 |
+
+一句话：**改的是 App 在本机读到的那份数据，不是服务器对你的认定。** 装完没效果，多半是判定发生在服务器，看各自说明里写的边界。
+
+</details>
 
 ## 网络与代理
 
