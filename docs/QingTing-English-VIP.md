@@ -1,5 +1,7 @@
 # 轻听英语 VIP 插件 · 说明
 
+> **适用版本：1.9.1、2.0.6。** 1.9.1 走明文接口；2.0.6 的启动响应是 V3 加密，需要开着「V3 加密响应降级」，界面报错就关掉它只留明文接口。Loon 需 3.5.1 (998) 或更高。
+
 插件：`plugins/QingTing_English_VIP.plugin`
 脚本：`scripts/qingting/vip.js`、`scripts/qingting/probe.js`
 适用：轻听英语 iOS 1.9.1（明文 v1 接口）与 2.0.6（v3 加密接口）；Loon 3.5.x
