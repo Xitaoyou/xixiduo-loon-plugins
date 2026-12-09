@@ -4,7 +4,7 @@
 
 > 站点：https://www.olevod.com/ （Vue3 + Pinia + plyr，接口域 `api.olelive.com`）
 > 旧站：https://www.olehdtv.com/ （同一套数据）
-> 版本：2.10.1
+> 版本：2.10.2
 
 ## 安装
 
@@ -85,6 +85,13 @@ token 从 `POST https://api.olelive.com/pub/user/play/token` 拿，body 是 `{}`
 - 直链有时效，抓到的地址过一段时间会失效。
 
 ## 历史问题都修过什么
+
+<details>
+<summary>2.10.2：面板开关看得见了</summary>
+
+面板里 13 个开关只剩一列光秃秃的文字——站点 CSS 把原生 checkbox 重置/隐藏了。改成纯 span 自绘滑块，开=绿、关=灰、圆点滑动，站点样式碰不到，点整行即可切换。
+
+</details>
 
 <details>
 <summary>2.10.1：高清/超清变成真的两档</summary>
