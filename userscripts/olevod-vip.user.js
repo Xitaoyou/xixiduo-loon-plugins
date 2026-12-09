@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.8.0
-// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
+// @version      2.10.0
+// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 1080 死片自动换 720 同索引孪生 / 卡顿自动降档 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
 // @match        https://www.olevod.com/*
@@ -22,15 +22,15 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.8.0";
+  var VERSION = "2.10.0";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
   var EXT_KEY = "olevod.vip.ext.";
   var SRC_KEY = "olevod.vip.srchealth";
   var OLD_KEY = "olevod.vip.old1080.";
-  var DEFAULTS = { speed: true, ultra: true, ext: true, live: true, panel: true, forceUltra: true, oldsite: true, nowm: true, nologin: true, crop: false, guess: true, noad: true };
-  var HITS = { detail: 0, index: 0, ultra: 0, ext: 0, hit: 0, miss: 0, live: 0, hook: 0, noauth: 0, force: 0, oldsite: 0, scan: 0, narr: 0, guess: 0, guessOk: 0, ad: 0 };
+  var DEFAULTS = { speed: true, ultra: true, ext: true, live: true, panel: true, forceUltra: true, oldsite: true, nowm: true, nologin: true, crop: false, guess: true, noad: true, twin: true, down: true };
+  var HITS = { detail: 0, index: 0, ultra: 0, ext: 0, hit: 0, miss: 0, live: 0, hook: 0, noauth: 0, force: 0, oldsite: 0, scan: 0, narr: 0, guess: 0, guessOk: 0, ad: 0, twin: 0, stall: 0, down: 0 };
   var HOOKED = { xhr: false, fetch: false };
   var PENDING = {};
   var FLAGS_OFF = ["auth_vod", "auth_live", "auth_tv", "auth_tv_record", "auth_live_record", "auth_overseas", "live_live", "live_live_damaku", "live_record_comment"];
@@ -1082,6 +1082,10 @@
     for (i = 0; i < d.urls.length; i++) {
       u = d.urls[i];
       if (!u) continue;
+      // 先记孪生目录（此刻 u.url 还是站点原样的高清档，promoteUltra 之后就被覆盖了）
+      if (cfg.twin && u.url && Array.isArray(u.vip_urls) && u.vip_urls[0] && u.vip_urls[0].url) {
+        try { n += rememberTwin(u.vip_urls[0].url, u.url); } catch (e0) {}
+      }
       if (u.vip !== false) { u.vip = false; n++; }
       if (Array.isArray(u.vip_urls)) {
         for (var z = 0; z < u.vip_urls.length; z++) {
@@ -1309,6 +1313,339 @@
     if (dm) { prefetchOld(dm[1]); return; }
     var pm = /\/vod\/play\/id\/(\d+)\//.exec(location.pathname);
     if (pm) { prefetchOld(pm[1]); return; }
+  }
+
+  // ---------- 分片级孪生兜底：1080 死片自动取 720 同索引 ----------
+  // 实测（87378/85183，逐段 1200ms Range 探针 + 8s 复验，误判 0）：
+  //   1080 分片约 62% 永不回首字节（x-cache=UPDATING 的对象被 CDN 请求折叠卡死），
+  //   同索引 720 分片 17/17 可用；两档 playlist 段数 / EXTINF / 段名 / TS PID 完全对齐，
+  //   可逐段互换（等价 hls.js ABR 换档）。所以死片直接换 720，不傻等 10s×4 次重试。
+  var TWIN_KEY = "olevod.vip.twin";
+  var TTFB_MS = 2400;
+  var TWIN = null;
+
+  function dirOf(u) {
+    var m = /^(https?:\/\/[^\s]+?\/mp4\/[A-Za-z0-9]+\.mp4\/)/.exec(String(u || ""));
+    return m ? m[1] : "";
+  }
+  function twinMap() {
+    if (TWIN) return TWIN;
+    TWIN = {};
+    try {
+      var raw = JSON.parse(ssGet(TWIN_KEY) || "{}"), k;
+      for (k in raw) if (typeof raw[k] === "string") TWIN[k] = raw[k];
+    } catch (e) { TWIN = {}; }
+    return TWIN;
+  }
+  function rememberTwin(hi, lo) {
+    var a = dirOf(hi), b = dirOf(lo);
+    if (!a || !b || a === b) return 0;
+    var t = twinMap();
+    if (t[a] === b) return 0;
+    t[a] = b;
+    try { ssSet(TWIN_KEY, JSON.stringify(t)); } catch (e) {}
+    return 1;
+  }
+  function twinOf(url) {
+    var s = String(url || "");
+    if (!/\.(ts|m4s)(\?|$)/i.test(s)) return "";
+    var t = twinMap(), k = "", i;
+    for (i in t) if (t.hasOwnProperty(i) && i.length > k.length && s.indexOf(i) === 0) k = i;
+    return k ? t[k] + s.slice(k.length) : "";
+  }
+
+  // 同一个 1080 分片一旦确认是死的，10 分钟内再来要就直接走孪生，
+  // 不用每次都先等 2.4s —— 这正是「拖回去又卡在同一个位置」的根因。
+  var DEAD_KEY = "olevod.vip.dead";
+  var DEAD = null, DEAD_TTL = 600000, DEAD_MAX = 400;
+  function deadMap() {
+    if (DEAD) return DEAD;
+    DEAD = {};
+    try {
+      var raw = JSON.parse(ssGet(DEAD_KEY) || "{}"), k, now = Date.now();
+      for (k in raw) if (raw.hasOwnProperty(k) && typeof raw[k] === "number" && raw[k] > now) DEAD[k] = raw[k];
+    } catch (e) { DEAD = {}; }
+    return DEAD;
+  }
+  function deadSave() {
+    try {
+      var t = deadMap(), now = Date.now(), ks = [], k, i;
+      for (k in t) if (t.hasOwnProperty(k)) { if (t[k] <= now) delete t[k]; else ks.push(k); }
+      if (ks.length > DEAD_MAX) { ks.sort(function (a, b) { return t[a] - t[b]; }); for (i = 0; i < ks.length - DEAD_MAX; i++) delete t[ks[i]]; }
+      ssSet(DEAD_KEY, JSON.stringify(t));
+    } catch (e) {}
+  }
+  function markDead(u) { if (!u) return; var t = deadMap(); t[String(u)] = Date.now() + DEAD_TTL; deadSave(); }
+  function isDead(u) { var t = deadMap(); return !!(u && t[String(u)] > Date.now()); }
+
+  // CDN 是按对象坏的：同一目录同一时刻要么大面积好、要么大面积死（实测 62%~95% 随时刻浮动）。
+  // 所以不必每片都先撞 2.4s 墙——一个目录连续死 3 片就判定「这目录现在不通」，
+  // 后续直接走孪生；每 15 片放一次主源快探，活着就立刻失业。
+  var DIR_KEY = "olevod.vip.dirhealth";
+  var DIR = null;
+  function dirMap() {
+    if (DIR) return DIR;
+    DIR = {};
+    try {
+      var raw = JSON.parse(ssGet(DIR_KEY) || "{}"), k;
+      for (k in raw) if (raw.hasOwnProperty(k) && raw[k] && typeof raw[k] === "object") DIR[k] = raw[k];
+    } catch (e) { DIR = {}; }
+    return DIR;
+  }
+  function dirSave() { try { ssSet(DIR_KEY, JSON.stringify(dirMap())); } catch (e) {} }
+  function dirGet(u) {
+    var d = dirOf(u);
+    if (!d) return null;
+    var m = dirMap();
+    if (!m[d]) m[d] = { fail: 0, ok: 0, skip: 0, n: 0 };
+    return m[d];
+  }
+  function dirOnFail(u) {
+    var s = dirGet(u);
+    if (!s) return;
+    s.fail++; s.n++;
+    if (s.fail >= 3 && !s.skip) s.skip = 1;
+    dirSave();
+  }
+  function dirOnOk(u) {
+    var s = dirGet(u);
+    if (!s) return;
+    s.ok++; s.fail = 0; s.n++;
+    if (s.skip) s.skip = 0;
+    dirSave();
+  }
+  // true = 这次应该跳过主源，直接请求孪生
+  function dirSkipMain(u) {
+    var s = dirGet(u);
+    if (!s || !s.skip) return false;
+    s.n++;
+    if (s.n % 15 === 0) { dirSave(); return false; }   // 每 15 片放一次主源快探
+    dirSave();
+    return true;
+  }
+
+  // hls.js 的 loader 契约：constructor(config) / load(context, config, callbacks) /
+  // abort() / destroy() / stats / context。这里包一层，只改「首字节预算」和「换源」。
+  function makeTwinLoader(Base) {
+    if (typeof Base !== "function") return Base;
+    function Twin(cfg) {
+      try { Base.call(this, cfg); } catch (e) {}
+      this.__ovGen = 0;
+      this.__ovCur = null;
+      this.stats = (Base.prototype && Base.prototype.stats) || {};
+    }
+    Twin.prototype = Object.create(Base.prototype || {});
+    Twin.prototype.constructor = Twin;
+
+    Twin.prototype.load = function (ctx, cfg, cbs) {
+      var self = this;
+      var gen = ++self.__ovGen;
+      var twin = twinOf(ctx && ctx.url);
+      // 死片表命中（这一片刚在 10 分钟内死过）或目录健康判定「这目录现在不通」→ 直接走孪生，
+      // 不再拿 2.4s 去撞已知坏对象。两者都只是顺序调整，主源永远仍在 plan 里当兜底。
+      var dead = isDead(ctx && ctx.url) || (!!twin && dirSkipMain(ctx && ctx.url));
+      var plan = dead ? [twin, ctx.url] : [ctx.url, twin, ctx.url];
+      var budget = dead ? [TTFB_MS, TTFB_MS * 3] : [TTFB_MS, TTFB_MS, TTFB_MS * 3];
+      var step = 0, tok = null, over = false, timer = null, started = false, lastKind = "timeout", lastArgs = [];
+      var url0 = ctx && ctx.url;
+      var curUrl = url0;
+
+      self.config = cfg;
+      self.context = ctx;
+      self.callbacks = cbs;
+
+      // 没有孪生可换（playlist / key / 720 分片 / 未登记的目录）→ 完全放行：
+      // 不加任何首字节预算，重试节奏原样交给 hls.js（默认 10s TTFB）。
+      // 只有「真的能换源」的请求才用 2.4s 快判，避免把慢但活着的请求提前掐死。
+      if (!twin) {
+        var only = null;
+        try { only = new Base(cfg); } catch (e5) { only = null; }
+        if (!only) {
+          if (cbs && cbs.onError) { try { cbs.onError({ code: 0, text: "loader" }, ctx, null, {}); } catch (e6) {} }
+          return;
+        }
+        self.__ovCur = only;
+        try { self.stats = only.stats; } catch (e7) {}
+        // hls.js 的 LoaderCallbacks 里只有 onSuccess/onError 是必填，其余可选；
+        // 但底层 loader 可能无脑调 onProgress，统一补齐成空函数。
+        var pass = {
+          onSuccess: function (r, s, c, n) { if (cbs && cbs.onSuccess) { try { cbs.onSuccess(r, s, c, n); } catch (e) {} } },
+          onError: function (e, c, n, s) { if (cbs && cbs.onError) { try { cbs.onError(e, c, n, s); } catch (e2) {} } },
+          onProgress: function (s, c, d, n) { if (cbs && cbs.onProgress) { try { cbs.onProgress(s, c, d, n); } catch (e3) {} } },
+          onTimeout: function (s, c, l) { if (cbs && cbs.onTimeout) { try { cbs.onTimeout(s, c, l); } catch (e4) {} } },
+          onAbort: function (s, c, n) { if (cbs && cbs.onAbort) { try { cbs.onAbort(s, c, n); } catch (e5b) {} } }
+        };
+        try { only.load(ctx, cfg, pass); } catch (e8) {
+          if (cbs && cbs.onError) { try { cbs.onError({ code: 0, text: "load" }, ctx, null, {}); } catch (e9) {} }
+        }
+        return;
+      }
+
+      function kill() { if (timer) { clearTimeout(timer); timer = null; } }
+      function end() { over = true; kill(); tok = null; }
+
+      function fail(kind, a, b, c, d) {
+        if (over || gen !== self.__ovGen) return;
+        kill();
+        tok = null;
+        lastKind = kind;
+        lastArgs = [a, b, c, d];
+        try { if (self.__ovCur && self.__ovCur.abort) self.__ovCur.abort(); } catch (e) {}
+        // 主源（1080）超时/报错 → 记进死片表，之后同一分片直接走孪生
+        if (curUrl !== twin && (kind === "timeout" || kind === "error")) {
+          // 只有「主源自己没回来」才记：死片表 + 目录健康各加一笔，孪生失败不记
+          markDead(curUrl);
+          try { dirOnFail(curUrl); } catch (e0) {}
+        }
+        step++;
+        if (step < plan.length) { next(); return; }
+        end();
+        HITS.stall++;
+        updateStats();
+        try {
+          if (kind === "error" && cbs.onError) cbs.onError(a, b, c, d);
+          else if (kind === "abort" && cbs.onAbort) cbs.onAbort(a, b, c, d);
+          else if (cbs.onTimeout) cbs.onTimeout(a, b, c);
+        } catch (e2) {}
+      }
+
+      function next() {
+        if (over || gen !== self.__ovGen) return;
+        kill();
+        var myTok = tok = {};
+        started = false;
+        var url = plan[step], cur;
+        curUrl = url;
+        try { cur = new Base(cfg); } catch (e) { fail("error", { code: 0, text: "loader" }, ctx, null, {}); return; }
+        self.__ovCur = cur;
+        try { self.stats = cur.stats; } catch (e3) {}
+        var c2 = {}, k;
+        for (k in ctx) c2[k] = ctx[k];
+        c2.url = url;
+        timer = setTimeout(function () {
+          timer = null;
+          if (over || started || myTok !== tok) return;
+          fail("timeout", {}, ctx, null);
+        }, budget[step] || TTFB_MS);
+        try {
+          cur.load(c2, cfg, {
+            onSuccess: function (r, s, c, n) {
+              if (over || myTok !== tok) return;
+              // 死片捷径下 step 可能为 0，判「这次是不是从孪生源拿到的」只看 url
+              var usedTwin = url === twin;
+              end();
+              // 主源真的回来了 → 目录健康复位，下一片照旧先试 1080
+              if (!usedTwin) { try { dirOnOk(ctx && ctx.url); } catch (e0) {} }
+              if (usedTwin) { HITS.twin++; updateStats(); }
+              try { cbs.onSuccess(r, s, c, n); } catch (e1) {}
+            },
+            onProgress: function (s, c, d, n) {
+              if (over || myTok !== tok) return;
+              if (!started) { started = true; kill(); }
+              if (cbs.onProgress) { try { cbs.onProgress(s, c, d, n); } catch (e1) {} }
+            },
+            onError: function (e, c, n, s) { if (over || myTok !== tok) return; fail("error", e, c, n, s); },
+            onTimeout: function (s, c, l) { if (over || myTok !== tok) return; fail("timeout", s, c, l); },
+            onAbort: function (s, c, n) { if (over || myTok !== tok) return; fail("abort", s, c, n); }
+          });
+        } catch (e4) { fail("error", { code: 0, text: "load" }, ctx, null, {}); }
+      }
+      next();
+    };
+    Twin.prototype.abort = function () {
+      this.__ovGen++;
+      try { if (this.__ovCur && this.__ovCur.abort) this.__ovCur.abort(); } catch (e) {}
+    };
+    Twin.prototype.destroy = function () {
+      this.__ovGen++;
+      try { if (this.__ovCur && this.__ovCur.destroy) this.__ovCur.destroy(); } catch (e) {}
+    };
+    return Twin;
+  }
+
+  function wrapHls(Real) {
+    if (typeof Real !== "function" || Real.__ovWrapped) return Real;
+    var W = function (cfg) {
+      var c = cfg || {}, k;
+      try {
+        if (getCfg().twin) {
+          var base = c.fLoader || c.loader || (Real.DefaultConfig && Real.DefaultConfig.loader);
+          if (typeof base === "function") {
+            var c2 = {};
+            for (k in c) c2[k] = c[k];
+            c2.fLoader = makeTwinLoader(base);
+            c = c2;
+          }
+        }
+      } catch (e) {}
+      var inst = new Real(c);
+      try { var cf = getCfg(); if (cf.twin || cf.down) twinWatch(inst, Real.Events); } catch (e10) {}
+      return inst;
+    };
+    var st = ["isSupported", "Events", "ErrorTypes", "ErrorDetails", "DefaultConfig", "version"], i;
+    for (i = 0; i < st.length; i++) { try { W[st[i]] = Real[st[i]]; } catch (e) {} }
+    W.prototype = Real.prototype;
+    W.__ovWrapped = 1;
+    W.__ovReal = Real;
+    return W;
+  }
+  // 卡顿自愈：孪生兜底只解决「分片拿不到」，解决不了「拿得到但缓冲跟不上」。
+  // 60 秒内累计 3 次 bufferStalledError（或同时出现 bufferFullError）→ 主动降一档，
+  // 让 ABR 从 1080 退到 720 后靠孪生继续跑；降满两次就不再动，交给用户手动选。
+  function twinWatch(inst, ev) {
+    if (!inst || typeof inst.on !== "function") return;
+    if (!ev) ev = (typeof window !== "undefined" && window.Hls && window.Hls.Events) || null;
+    if (!ev || !ev.ERROR) return;
+    var stalled = 0, first = 0, demoted = 0, timer = null;
+    function down(reason) {
+      if (demoted >= 2 || !getCfg().down) return;
+      var lv = inst.currentLevel;
+      if (typeof lv !== "number" || lv < 0) lv = inst.autoLevelEnabled ? 1 : 0;
+      if (lv <= 0) return;
+      demoted++;
+      HITS.down++;
+      try { inst.currentLevel = lv - 1; } catch (e) {}
+      try { log("卡顿降档", reason, "→", lv - 1); } catch (e) {}
+      updateStats();
+    }
+    try {
+      inst.on(ev.ERROR, function (_e, d) {
+        if (!d) return;
+        if (d.details === "bufferStalledError") {
+          var now = Date.now();
+          if (!first || now - first > 60000) { first = now; stalled = 0; }
+          stalled++;
+          if (stalled >= 3) { stalled = 0; first = 0; down("stalled"); }
+        } else if (d.details === "bufferFullError") {
+          if (timer) return;
+          timer = setTimeout(function () { timer = null; down("full"); }, 2000);
+        }
+      });
+    } catch (e) {}
+  }
+
+  // 站点是 UMD：(globalThis).Hls=i()，所以在 document-start 用 setter 拦住这次赋值
+  function hookHls() {
+    try {
+      var d = Object.getOwnPropertyDescriptor(window, "Hls");
+      if (d && d.get && d.get.__ovHook) return 0;
+      var state = { real: (d && typeof d.value !== "undefined") ? d.value : null };
+      var cache = null;
+      var getter = function () {
+        if (!state.real) return state.real;
+        if (!cache || cache.__ovReal !== state.real) { try { cache = wrapHls(state.real); } catch (e) { cache = state.real; } }
+        return cache;
+      };
+      getter.__ovHook = 1;
+      Object.defineProperty(window, "Hls", {
+        configurable: true,
+        enumerable: true,
+        get: getter,
+        set: function (v) { state.real = v; cache = null; }
+      });
+      HITS.hook++;
+      return 1;
+    } catch (e) { return 0; }
   }
 
   // ---------- 站点状态（pinia）修补 ----------
@@ -1684,7 +2021,7 @@
 
   // ---------- 面板 ----------
   function statsText() {
-    return "拦截 " + HITS.hook + " · 外源 " + HITS.ext + " · 补址 " + HITS.hit + " · 超清 " + HITS.ultra + " · 自检 " + HITS.scan + " · 直播 " + HITS.live + (QUIET.wm ? " · 去水印 " + QUIET.wm : "") + (QUIET.login ? " · 免登录 " + QUIET.login : "") + (HITS.ad ? " · 去广告 " + HITS.ad : "") + (HITS.narr ? " · 解说兜底 " + HITS.narr : "") + (HITS.guessOk ? " · 推演补链 " + HITS.guessOk : "") + (HITS.miss ? " · 未命中 " + HITS.miss : "") + (HITS.force ? " · 切超清 " + HITS.force : "") + (HITS.oldsite ? " · 旧站 " + HITS.oldsite : "") + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
+    return "拦截 " + HITS.hook + " · 外源 " + HITS.ext + " · 补址 " + HITS.hit + " · 超清 " + HITS.ultra + " · 自检 " + HITS.scan + " · 直播 " + HITS.live + (QUIET.wm ? " · 去水印 " + QUIET.wm : "") + (QUIET.login ? " · 免登录 " + QUIET.login : "") + (HITS.ad ? " · 去广告 " + HITS.ad : "") + (HITS.twin ? " · 孪生 " + HITS.twin : "") + (HITS.down ? " · 自动降档 " + HITS.down : "") + (HITS.stall ? " · 断片 " + HITS.stall : "") + (HITS.narr ? " · 解说兜底 " + HITS.narr : "") + (HITS.guessOk ? " · 推演补链 " + HITS.guessOk : "") + (HITS.miss ? " · 未命中 " + HITS.miss : "") + (HITS.force ? " · 切超清 " + HITS.force : "") + (HITS.oldsite ? " · 旧站 " + HITS.oldsite : "") + (HITS.noauth ? " · 免授权 " + HITS.noauth : "");
   }
   function updateStats() {
     try {
@@ -1737,6 +2074,8 @@
     addLine("外部源解锁 VIP", "ext");
     addLine("超清优先", "ultra");
     addLine("自动切超清", "forceUltra");
+    addLine("卡住自动换720源", "twin");
+    addLine("卡顿自动降档", "down");
     addLine("直播解锁", "live");
     addLine("倍速解锁", "speed");
     addLine("旧版站换源", "oldsite");
@@ -1785,6 +2124,7 @@
 
   function boot() {
     try { hookFetch(); hookXHR(); } catch (e) {}
+    try { hookHls(); } catch (e) {}
     try { hookSpeedClick(); } catch (e) {}
     try { patchStore(); } catch (e) {}
     try { hookPauseOnce(); } catch (e) {}
@@ -1797,11 +2137,12 @@
   }
 
   try { seedLogin(); } catch (e) {}
+  try { hookHls(); } catch (e) {}
   window.__ovVersion = VERSION;
   window.__ovHits = HITS;
   window.__ovSign = signVv;
   window.__ovMd5 = md5;
-  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, ultra: pickUltra, det: DET, err: function () { return LASTERR; } };
+  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, ultra: pickUltra, det: DET, twin: twinOf, twmap: twinMap, dead: deadMap, isDead: isDead, ttfb: TTFB_MS, mkLoader: makeTwinLoader, wrap: wrapHls, hookHls: hookHls, err: function () { return LASTERR; } };
   boot();
   setInterval(boot, 400);
   setInterval(function () { try { enforceSpeed(); } catch (e) {} }, 500);
