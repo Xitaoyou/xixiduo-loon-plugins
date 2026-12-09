@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.10.1
+// @version      2.10.2
 // @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 1080 死片自动换 720 同索引孪生 / 卡顿自动降档 / 高清与超清双档真实可切 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
@@ -22,7 +22,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.10.1";
+  var VERSION = "2.10.2";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -2058,17 +2058,28 @@
 
     function addLine(label, key) {
       var wrap = document.createElement("div");
-      wrap.style.cssText = "display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer;";
-      var cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.checked = !!getCfg()[key];
-      cb.style.accentColor = "#4ade80";
-      wrap.appendChild(cb);
+      wrap.style.cssText = "display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer;user-select:none;";
+      // 站点 CSS 会把原生 input 隐藏或重置样式，勾选框根本显示不出来（用户截图里全是光秃秃的文字行）。
+      // 改用纯 span 自绘开关：不依赖任何表单控件，站点样式碰不到它。
+      var tg = document.createElement("span");
+      var knob = document.createElement("span");
+      function paint() {
+        var on = !!getCfg()[key];
+        tg.style.cssText = "flex:0 0 auto;width:26px;height:14px;border-radius:7px;position:relative;display:inline-block;background:" + (on ? "#4ade80" : "#666") + ";transition:background .15s;";
+        knob.style.cssText = "position:absolute;top:2px;left:" + (on ? "14px" : "2px") + ";width:10px;height:10px;border-radius:50%;background:#fff;";
+      }
+      paint();
+      tg.appendChild(knob);
+      wrap.appendChild(tg);
       var lb = document.createElement("span");
       lb.textContent = label;
       lb.style.cssText = "font-size:12px;opacity:.85;";
       wrap.appendChild(lb);
-      cb.addEventListener("change", function () { setCfg(key, cb.checked); });
+      wrap.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        setCfg(key, !getCfg()[key]);
+        paint();
+      });
       card.appendChild(wrap);
     }
 
