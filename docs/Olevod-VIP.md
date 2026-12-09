@@ -4,7 +4,7 @@
 
 > 站点：https://www.olevod.com/ （Vue3 + Pinia + plyr，接口域 `api.olelive.com`）
 > 旧站：https://www.olehdtv.com/ （同一套数据）
-> 版本：2.10.0
+> 版本：2.10.1
 
 ## 安装
 
@@ -85,6 +85,13 @@ token 从 `POST https://api.olelive.com/pub/user/play/token` 拿，body 是 `{}`
 - 直链有时效，抓到的地址过一段时间会失效。
 
 ## 历史问题都修过什么
+
+<details>
+<summary>2.10.1：高清/超清变成真的两档</summary>
+
+装了 2.10.0 之后发现菜单里点「高清」又被切回「超清」。根因在脚本自己的 promoteUltra——它把主 url 和 vip_urls[0] 都写成了 1080，而站点菜单的「高清」「超清」两个入口读的正是这两处。现在改成：主 url 保持站点给的高清档（720），1080 只放在 vip_urls[0]。点高清真的回 720，点超清才到 1080。代价是 PC 起播回到站点默认的高清档，想看超清点一次菜单；顺带修了 PC 端在 DOM 里瞎点清晰度的问题（PC 菜单在组件 state 里，不在 DOM）。
+
+</details>
 
 <details>
 <summary>2.10.0：把「一直卡」从等 CDN 变成绕开 CDN</summary>
