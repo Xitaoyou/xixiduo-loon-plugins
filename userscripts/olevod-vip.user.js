@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.10.5
+// @version      2.10.6
 // @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 1080 死片自动换 720 同索引孪生 / 卡顿自动降档 / 1080 主档起播 + 60 秒卡死自愈 / 高清可真降档 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
@@ -22,7 +22,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.10.5";
+  var VERSION = "2.10.6";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -1026,11 +1026,13 @@
   }
 
   // ---------- 详情 JSON 改写 ----------
-  // 站点菜单把 vip_urls[0] 当「超清」档、url 当「高清」档（PC: value:2 ← vip_urls[0].url；
-  // 移动: At = vip_urls[0].url）。所以超清必须真的放在 vip_urls[0]，高清必须真的留在 url。
-  // 旧版曾把两者都写成 1080 来「起播即超清」，结果菜单里点高清仍是 1080 —— 现在分开放。
+  // 起播档只有一个来源：url。站点 PlayerVod 的 ee() 直接 loadSource(H.value.url)，
+  // 而 PC 这个构建的清晰度切换是死代码（_e/Ie 只被当 props 传，没有任何调用点）。
+  // 所以「默认超清」= 把 1080 写进 url；720 退到 vip_urls 尾部当手动档。
+  // 移动端 xgplayer 读的是 vip_urls[0].url，那里仍保留 1080，两边都拿得到。
   function promoteUltra(d) {
     var n = 0, i, u, hi, uh;
+    var wantHi = !!getCfg().forceUltra;   // 开关只读一次，别在 21 集的循环里反复解析 localStorage
     for (i = 0; i < d.urls.length; i++) {
       u = d.urls[i];
       if (!u || !Array.isArray(u.vip_urls) || !u.vip_urls.length) continue;
@@ -1039,10 +1041,19 @@
       if (!uh) continue;
       if (!hi) { u.url = uh; u.vip_urls[0].vip = false; n++; continue; }
       if (hi !== uh) {
-        // 站点 PC 菜单：高清 ← url，超清 ← vip_urls[0].url；移动端同理（At = vip_urls[0].url）。
-        // 起播走高清，「自动切超清」开关触发站点自己的 _e({value:2})（见 forceUltraOnce）。
-        // 不再把 1080 写进 url：那样菜单会错位（点「高清」仍放 1080）。
+        // 站点起播档就是 url（PlayerVod 里 ee(H.value.url) 直接 loadSource），
+        // 而 PC 这个构建的清晰度菜单是死代码（_e/Ie 只被当 props 传、无调用点）。
+        // 所以「默认超清」只能把 1080 直接写进 url —— 这是唯一真正生效的起播档。
+        // 原 720 档退到 vip_urls 尾部当手动档，想省流量时还能点回去。
         u.vip_urls[0].vip = false;
+        if (wantHi) {
+          var dup = 0, z2;
+          for (z2 = 0; z2 < u.vip_urls.length; z2++) {
+            if (u.vip_urls[z2] && u.vip_urls[z2].url === hi) { dup = 1; break; }
+          }
+          if (!dup) u.vip_urls.push({ title: "高清", url: hi, vip: false });
+          u.url = uh;
+        }
         n++;
         HITS.ultra++;
       }
@@ -1360,6 +1371,9 @@
   //   预算：主源 3.5s → 同 URL 重试 3.5s → 720 孪生 3.5s → 主源 10.5s（回源慢时给足时间）。
   var TWIN_KEY = "olevod.vip.twin";
   var TTFB_MS = 3500;   // 主源/孪生首字节预算；hls.js 原生 10s 太长，3.5s 足够覆盖回源
+  // 首个请求只等 1.2s：它已经把 CDN 的回源拉起来了（服务端请求折叠），
+  // 立刻重试同一 URL 会直接接上在途回源（实测第二次 165ms）。1.2s 比 3.5s 少等 2.3s。
+  var HEDGE_MS = 1200;
   // （回源慢的对象第二次请求就命中，所以超时后先同 URL 重试，再换孪生）
   var TWIN = null;
 
@@ -1492,7 +1506,7 @@
       // 首字节超时 → 先同 URL 立刻再要一次（CDN 回源中，第二次多半已就绪），
       // 仍不回才换 720 孪生，最后再回主源给足 10.5s。
       var plan = dead ? [twin, ctx.url] : [ctx.url, ctx.url, twin, ctx.url];
-      var budget = dead ? [TTFB_MS, TTFB_MS * 3] : [TTFB_MS, TTFB_MS, TTFB_MS, TTFB_MS * 3];
+      var budget = dead ? [TTFB_MS, TTFB_MS * 3] : [HEDGE_MS, TTFB_MS, TTFB_MS, TTFB_MS * 3];
       var step = 0, tok = null, over = false, timer = null, started = false, lastKind = "timeout", lastArgs = [];
       var url0 = ctx && ctx.url;
       var curUrl = url0;
@@ -2136,7 +2150,7 @@
 
     addLine("外部源解锁 VIP", "ext");
     addLine("超清优先", "ultra");
-    addLine("自动切超清", "forceUltra");
+    addLine("起播即超清 1080", "forceUltra");
     addLine("卡住自动换720源", "twin");
     addLine("卡顿自动降档", "down");
     addLine("直播解锁", "live");
