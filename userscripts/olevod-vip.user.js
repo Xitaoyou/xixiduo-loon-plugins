@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.10.2
-// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 1080 死片自动换 720 同索引孪生 / 卡顿自动降档 / 高清与超清双档真实可切 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
+// @version      2.10.5
+// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 1080 死片自动换 720 同索引孪生 / 卡顿自动降档 / 1080 主档起播 + 60 秒卡死自愈 / 高清可真降档 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
 // @match        https://www.olevod.com/*
@@ -22,7 +22,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.10.2";
+  var VERSION = "2.10.5";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -123,11 +123,13 @@
     }
     return hx(a0) + hx(b0) + hx(c0) + hx(d0);
   }
-  function binPart(e) { var t = [], r = String(e).split(""), i; for (i = 0; i < r.length; i++) { if (i !== 0) t.push(" "); t.push(r[i].charCodeAt(0).toString(2)); } return t.join(""); }
+  // 站点 he()（tv-pc-main @14291） detail 签名：不补零。数字 48–57 的二进制只有 6 位，
+  // slice(2,3)/(3,4)/(4,5)/(5) 依次取位。旧版 binPart 补到 8 位，取位整体错位 → 401「用户签名错误」。
+  function heBits(ch) { return ch.charCodeAt(0).toString(2); }
   function signVv(ts) {
-    var t = String(ts), r = ["", "", "", ""], i, x, hx;
+    var t = String(ts), r = ["", "", "", ""], i, x, x, hx;
     for (i = 0; i < t.length; i++) {
-      x = binPart(t.charAt(i));
+      x = heBits(t.charAt(i));
       r[0] += x.slice(2, 3); r[1] += x.slice(3, 4); r[2] += x.slice(4, 5); r[3] += x.slice(5);
     }
     var arr = [];
@@ -1037,8 +1039,9 @@
       if (!uh) continue;
       if (!hi) { u.url = uh; u.vip_urls[0].vip = false; n++; continue; }
       if (hi !== uh) {
-        // url 保持站点给的高清档；超清只进 vip_urls[0]。
-        // 站点切超清走 _e(e)→play(e.url)，不依赖这里先替它把 url 换好。
+        // 站点 PC 菜单：高清 ← url，超清 ← vip_urls[0].url；移动端同理（At = vip_urls[0].url）。
+        // 起播走高清，「自动切超清」开关触发站点自己的 _e({value:2})（见 forceUltraOnce）。
+        // 不再把 1080 写进 url：那样菜单会错位（点「高清」仍放 1080）。
         u.vip_urls[0].vip = false;
         n++;
         HITS.ultra++;
@@ -1102,6 +1105,7 @@
       var qu = d.urls[q];
       if (qu && Array.isArray(qu.vip_urls) && qu.vip_urls[0] && qu.vip_urls[0].url) { vr = true; vu = String(qu.vip_urls[0].url); break; }
     }
+    if (DET.id !== String(d.id || "")) DET.pcAt = 0;
     DET.vipReady = vr; DET.id = String(d.id || ""); DET.ultra = vu; DET.swapped = vr;
     if (cfg.ext) {
       var rec = extCacheGet(d.id);
@@ -1218,6 +1222,42 @@
     updateStats();
     return 1;
   }
+  // ---- PC 自动超清：站点这个构建里没有清晰度菜单 DOM（_e/Ie 是死代码），
+  // 所以直接对站点自己 new 出来的 hls 实例 loadSource(1080)，再 seek 回原位置。
+  var HLS_INST = [];
+  function pcUltra() {
+    if (!getCfg().forceUltra || !DET.vipReady || !DET.ultra) return 0;
+    if (!/\.olevod\.com/.test(location.hostname)) return 0;
+    var vd = document.querySelector("video");
+    if (!vd) return 0;
+    var inst = null, i, h;
+    for (i = HLS_INST.length - 1; i >= 0; i--) {
+      h = HLS_INST[i];
+      try { if (h && !h.__ovDead && h.media === vd) { inst = h; break; } } catch (e) {}
+    }
+    if (!inst) return 0;
+    var cur = String(inst.url || "");
+    if (cur.indexOf(DET.ultra) >= 0) return 0;
+    var now = Date.now();
+    if (DET.pcAt && now - DET.pcAt < 8000) return 0;
+    DET.pcAt = now;
+    var t = vd.currentTime || 0, wasPlaying = !vd.paused;
+    try {
+      var once = function (ev, data) {
+        try {
+          if (t > 0) vd.currentTime = t;
+          if (wasPlaying) vd.play().catch(function () {});
+        } catch (e) {}
+        try { inst.off(ev, once); } catch (e2) {}
+      };
+      inst.on(inst.constructor && inst.constructor.Events ? inst.constructor.Events.MANIFEST_PARSED : "hlsManifestParsed", once);
+      inst.loadSource(DET.ultra);
+      HITS.force++;
+      updateStats();
+    } catch (e) {}
+    return 1;
+  }
+
   function enforceSpeed() {
     var v = parseFloat(lsGet(SPEED_KEY) || "0") || 0;
     if (!v) return;
@@ -1316,13 +1356,11 @@
     if (pm) { prefetchOld(pm[1]); return; }
   }
 
-  // ---------- 分片级孪生兜底：1080 死片自动取 720 同索引 ----------
-  // 实测（87378/85183，逐段 1200ms Range 探针 + 8s 复验，误判 0）：
-  //   1080 分片约 62% 永不回首字节（x-cache=UPDATING 的对象被 CDN 请求折叠卡死），
-  //   同索引 720 分片 17/17 可用；两档 playlist 段数 / EXTINF / 段名 / TS PID 完全对齐，
-  //   可逐段互换（等价 hls.js ABR 换档）。所以死片直接换 720，不傻等 10s×4 次重试。
+  //   TS PID 完全对齐，可逐段互换（等价 hls.js ABR 换档）。
+  //   预算：主源 3.5s → 同 URL 重试 3.5s → 720 孪生 3.5s → 主源 10.5s（回源慢时给足时间）。
   var TWIN_KEY = "olevod.vip.twin";
-  var TTFB_MS = 2400;
+  var TTFB_MS = 3500;   // 主源/孪生首字节预算；hls.js 原生 10s 太长，3.5s 足够覆盖回源
+  // （回源慢的对象第二次请求就命中，所以超时后先同 URL 重试，再换孪生）
   var TWIN = null;
 
   function dirOf(u) {
@@ -1355,10 +1393,11 @@
     return k ? t[k] + s.slice(k.length) : "";
   }
 
-  // 同一个 1080 分片一旦确认是死的，10 分钟内再来要就直接走孪生，
-  // 不用每次都先等 2.4s —— 这正是「拖回去又卡在同一个位置」的根因。
+  // 同一个 1080 分片首次首字节超时，60 分钟内再要就直接走孪生，
+  // 不用每次都先等 3.5s —— 这正是「拖回去又卡在同一个位置」的根因。
+  // 探针实测「死片」重试即恢复（CDN 回源），所以这只记「刚才超时过」，主源始终在 plan 尾部兜底。
   var DEAD_KEY = "olevod.vip.dead";
-  var DEAD = null, DEAD_TTL = 600000, DEAD_MAX = 400;
+  var DEAD = null, DEAD_TTL = 3600000, DEAD_MAX = 400;
   function deadMap() {
     if (DEAD) return DEAD;
     DEAD = {};
@@ -1379,9 +1418,10 @@
   function markDead(u) { if (!u) return; var t = deadMap(); t[String(u)] = Date.now() + DEAD_TTL; deadSave(); }
   function isDead(u) { var t = deadMap(); return !!(u && t[String(u)] > Date.now()); }
 
-  // CDN 是按对象坏的：同一目录同一时刻要么大面积好、要么大面积死（实测 62%~95% 随时刻浮动）。
-  // 所以不必每片都先撞 2.4s 墙——一个目录连续死 3 片就判定「这目录现在不通」，
-  // 后续直接走孪生；每 15 片放一次主源快探，活着就立刻失业。
+  // CDN 回源是按对象、瞬时的：探针里 4 个「死段」重试全部 165ms 恢复，
+  // 所以不存在「整个目录现在不通」的持续状态。目录健康只做弱信号：
+  // 20 秒内连续 3 片首字节超时才短暂跳过主源，任何一次主源成功立刻复位；
+  // 每 15 片放一次主源快探，活着就立刻回去。
   var DIR_KEY = "olevod.vip.dirhealth";
   var DIR = null;
   function dirMap() {
@@ -1404,6 +1444,10 @@
   function dirOnFail(u) {
     var s = dirGet(u);
     if (!s) return;
+    var now = Date.now();
+    // 只统计最近 20 秒内的连续超时：CDN 回源是瞬时的，老账不算
+    if (s.ts && now - s.ts > 20000) s.fail = 0;
+    s.ts = now;
     s.fail++; s.n++;
     if (s.fail >= 3 && !s.skip) s.skip = 1;
     dirSave();
@@ -1411,7 +1455,7 @@
   function dirOnOk(u) {
     var s = dirGet(u);
     if (!s) return;
-    s.ok++; s.fail = 0; s.n++;
+    s.ok++; s.fail = 0; s.ts = 0; s.n++;
     if (s.skip) s.skip = 0;
     dirSave();
   }
@@ -1443,10 +1487,12 @@
       var gen = ++self.__ovGen;
       var twin = twinOf(ctx && ctx.url);
       // 死片表命中（这一片刚在 10 分钟内死过）或目录健康判定「这目录现在不通」→ 直接走孪生，
-      // 不再拿 2.4s 去撞已知坏对象。两者都只是顺序调整，主源永远仍在 plan 里当兜底。
+      // 不再拿 3.5s 去撞已知慢对象。两者都只是顺序调整，主源永远仍在 plan 里当兜底。
       var dead = isDead(ctx && ctx.url) || (!!twin && dirSkipMain(ctx && ctx.url));
-      var plan = dead ? [twin, ctx.url] : [ctx.url, twin, ctx.url];
-      var budget = dead ? [TTFB_MS, TTFB_MS * 3] : [TTFB_MS, TTFB_MS, TTFB_MS * 3];
+      // 首字节超时 → 先同 URL 立刻再要一次（CDN 回源中，第二次多半已就绪），
+      // 仍不回才换 720 孪生，最后再回主源给足 10.5s。
+      var plan = dead ? [twin, ctx.url] : [ctx.url, ctx.url, twin, ctx.url];
+      var budget = dead ? [TTFB_MS, TTFB_MS * 3] : [TTFB_MS, TTFB_MS, TTFB_MS, TTFB_MS * 3];
       var step = 0, tok = null, over = false, timer = null, started = false, lastKind = "timeout", lastArgs = [];
       var url0 = ctx && ctx.url;
       var curUrl = url0;
@@ -1457,7 +1503,7 @@
 
       // 没有孪生可换（playlist / key / 720 分片 / 未登记的目录）→ 完全放行：
       // 不加任何首字节预算，重试节奏原样交给 hls.js（默认 10s TTFB）。
-      // 只有「真的能换源」的请求才用 2.4s 快判，避免把慢但活着的请求提前掐死。
+      // 只有「真的能换源」的请求才用 3.5s 快判，避免把慢但活着的请求提前掐死。
       if (!twin) {
         var only = null;
         try { only = new Base(cfg); } catch (e5) { only = null; }
@@ -1581,6 +1627,11 @@
       } catch (e) {}
       var inst = new Real(c);
       try { var cf = getCfg(); if (cf.twin || cf.down) twinWatch(inst, Real.Events); } catch (e10) {}
+      try {
+        HLS_INST.push(inst); if (HLS_INST.length > 6) HLS_INST.shift();
+        var d0 = inst.destroy;
+        inst.destroy = function () { this.__ovDead = 1; return d0.apply(this, arguments); };
+      } catch (e11) {}
       return inst;
     };
     var st = ["isSupported", "Events", "ErrorTypes", "ErrorDetails", "DefaultConfig", "version"], i;
@@ -1909,7 +1960,7 @@
     var st = document.createElement("style");
     st.id = "ov-wm-css";
     st.textContent = ".van-watermark,[id^='JbPro_'],.pc-mask.vip-mask,.pc-mask.ads-mask,#vodTitle,.plyr__livename,"
-      + "#adsMaskBox,.ads-mask-box,.app-vod-box-ads,#appVodBoxAds,.app-vod-box-vip,#loading-box,#adtime,#adsnum,"
+      + "#loading-box,#adtime,#adsnum,#adsMaskBox,.ads-mask-box,.app-vod-box-ads,#appVodBoxAds,.app-vod-box-vip,"
       + ".ima-ad-container,.videoAdUi,#ad-container,.plyr__ads,.plyr__ad-container,.vjs-ad-container{display:none!important}";
     document.head.appendChild(st);
   }
@@ -2143,6 +2194,7 @@
     try { quietBoot(); } catch (e) {}
     try { enforceSpeed(); } catch (e) {}
     try { pickUltra(); } catch (e) {}
+    try { pcUltra(); } catch (e) {}
     try { oldBoot(); } catch (e) {}
     try { panel(); } catch (e) {}
     if (!boot.__warm) { boot.__warm = 1; try { warm(); } catch (e) {} }
@@ -2154,7 +2206,7 @@
   window.__ovHits = HITS;
   window.__ovSign = signVv;
   window.__ovMd5 = md5;
-  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, ultra: pickUltra, det: DET, twin: twinOf, twmap: twinMap, dead: deadMap, isDead: isDead, ttfb: TTFB_MS, mkLoader: makeTwinLoader, wrap: wrapHls, hookHls: hookHls, err: function () { return LASTERR; } };
+  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, ultra: pickUltra, pcUltra: pcUltra, hlsInst: HLS_INST, det: DET, twin: twinOf, twmap: twinMap, dead: deadMap, isDead: isDead, ttfb: TTFB_MS, mkLoader: makeTwinLoader, wrap: wrapHls, hookHls: hookHls, err: function () { return LASTERR; } };
   boot();
   setInterval(boot, 400);
   setInterval(function () { try { enforceSpeed(); } catch (e) {} }, 500);
