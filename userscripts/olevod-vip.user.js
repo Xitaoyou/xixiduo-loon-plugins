@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.10.0
-// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 1080 死片自动换 720 同索引孪生 / 卡顿自动降档 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
+// @version      2.10.1
+// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 1080 死片自动换 720 同索引孪生 / 卡顿自动降档 / 高清与超清双档真实可切 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
 // @match        https://www.olevod.com/*
@@ -22,7 +22,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.10.0";
+  var VERSION = "2.10.1";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -1024,6 +1024,9 @@
   }
 
   // ---------- 详情 JSON 改写 ----------
+  // 站点菜单把 vip_urls[0] 当「超清」档、url 当「高清」档（PC: value:2 ← vip_urls[0].url；
+  // 移动: At = vip_urls[0].url）。所以超清必须真的放在 vip_urls[0]，高清必须真的留在 url。
+  // 旧版曾把两者都写成 1080 来「起播即超清」，结果菜单里点高清仍是 1080 —— 现在分开放。
   function promoteUltra(d) {
     var n = 0, i, u, hi, uh;
     for (i = 0; i < d.urls.length; i++) {
@@ -1034,9 +1037,9 @@
       if (!uh) continue;
       if (!hi) { u.url = uh; u.vip_urls[0].vip = false; n++; continue; }
       if (hi !== uh) {
-        u.url = uh;
-        u.vip_urls[0].url = uh;
-        u.vip_urls.push({ title: "高清", url: hi, vip: false });
+        // url 保持站点给的高清档；超清只进 vip_urls[0]。
+        // 站点切超清走 _e(e)→play(e.url)，不依赖这里先替它把 url 换好。
+        u.vip_urls[0].vip = false;
         n++;
         HITS.ultra++;
       }
@@ -1190,23 +1193,21 @@
     }
     if (!hit) return 0;
     if (String(hit.className || "").indexOf("active") >= 0) return 0;
-    // 移动端：只在确实拿到超清链时才点，且已经显示「超清」就不再点
+    // 只在移动端点菜单：PC 的清晰度在组件 state 里（_e(e)），DOM 点它只会白点。
+    // 且只在「真的拿到 1080 链」时才点，已经在放 1080 也不再点（避免黑屏重启流）。
     var p = hit.parentNode, inRate = false, k;
     for (k = 0; k < 3 && p; k++) { if (String(p.className || "").indexOf("rate-ui") >= 0) { inRate = true; break; } p = p.parentNode; }
-    if (inRate) {
-      if (!DET.vipReady) return 0;
-      // 数据层已经把主 url 换成 1080（promoteUltra / applyExt），播放器直接就在放超清。
-      // 再点一次 switchURL 会重新起流、画面黑一下，所以先比对当前 src。
-      var vd = document.querySelector("video");
-      var cs = vd && (vd.currentSrc || vd.src) ? String(vd.currentSrc || vd.src) : "";
-      if (DET.ultra && cs && cs.indexOf(DET.ultra) >= 0) {
-        var dt0 = document.querySelector(".definition-text");
-        if (dt0 && String(dt0.textContent || "").indexOf("超清") < 0) dt0.textContent = "超清";
-        return 0;
-      }
-      var dt = document.querySelector(".definition-text");
-      if (dt && String(dt.textContent || "").indexOf("超清") >= 0) return 0;
+    if (!inRate) return 0;
+    if (!DET.vipReady) return 0;
+    var vd = document.querySelector("video");
+    var cs = vd && (vd.currentSrc || vd.src) ? String(vd.currentSrc || vd.src) : "";
+    if (DET.ultra && cs && cs.indexOf(DET.ultra) >= 0) {
+      var dt0 = document.querySelector(".definition-text");
+      if (dt0 && String(dt0.textContent || "").indexOf("超清") < 0) dt0.textContent = "超清";
+      return 0;
     }
+    var dt = document.querySelector(".definition-text");
+    if (dt && String(dt.textContent || "").indexOf("超清") >= 0) return 0;
     var now = Date.now();
     if (hit.__ovAt && now - hit.__ovAt < 5000) return 0;
     hit.__ovAt = now;
