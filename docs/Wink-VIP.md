@@ -1,5 +1,7 @@
 # Wink · Loon 插件使用说明
 
+> **适用版本：不限。** 插件按响应里的字段形态判断，Wink 换版本换路径一般也能命中；认不出的响应当场原样放行。Loon 需 3.5.1 (998) 或更高。
+
 Wink（视频修图，App Store id 1594288016，包名 com.meitu.wink）的会员判定接口在 `api-sub.meitu.com` 的 `vip_info_by_group` / `products_by_biz_code` 这一族。本插件把这些响应里的会员字段在本机抬到会员态，App 读到就是「已开通」。
 
 ## 一、安装
