@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         欧乐影院 · 会员功能增强
 // @namespace    https://github.com/Xitaoyou/xixiduo-loon-plugins
-// @version      2.10.6
-// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 自动超清 / 1080 死片自动换 720 同索引孪生 / 卡顿自动降档 / 1080 主档起播 + 60 秒卡死自愈 / 高清可真降档 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
+// @version      2.10.7
+// @description  VIP 身份显示 + 全部会员权益：链路自检 / 坏链自动换外源 / 短剧未下发集数按分片时间轴推演补链 / 手机版与 PC 高清·超清两档真实可切（进播放页默认超清，右下角角标显示当前档位并可点击回切高清） / 1080 死片自动换 720 同索引孪生 / 卡顿自动降档 / 60 秒卡死自愈 / 去播放器水印遮罩 / 清掉开屏与播放器广告 / 拦截登录弹窗 / 倍速 / 直播补 token 真拉流 / 旧版站换源
 // @author       Xitaoyou
 // @license      MIT
 // @match        https://www.olevod.com/*
@@ -22,7 +22,7 @@
 
 (function () {
   "use strict";
-  var VERSION = "2.10.6";
+  var VERSION = "2.10.7";
   var TAG = "[olevod]";
   var CFG_KEY = "olevod.vip.cfg";
   var SPEED_KEY = "olevod.vip.speed";
@@ -1026,13 +1026,12 @@
   }
 
   // ---------- 详情 JSON 改写 ----------
-  // 起播档只有一个来源：url。站点 PlayerVod 的 ee() 直接 loadSource(H.value.url)，
-  // 而 PC 这个构建的清晰度切换是死代码（_e/Ie 只被当 props 传，没有任何调用点）。
-  // 所以「默认超清」= 把 1080 写进 url；720 退到 vip_urls 尾部当手动档。
-  // 移动端 xgplayer 读的是 vip_urls[0].url，那里仍保留 1080，两边都拿得到。
+  // 两档各归各位，不互相顶替：url = 站点原样的高清(720)，vip_urls[0] = 超清(1080)。
+  // 这里只负责把 VIP 标记抹掉（两档都能放），真正切档由 switchQ/toggleQ 做：
+  // 进播放页自动 1080，右下角角标点一下回 720，再点回 1080。
+  // 移动端 xgplayer 读 vip_urls[0].url，也照样拿到 1080。
   function promoteUltra(d) {
     var n = 0, i, u, hi, uh;
-    var wantHi = !!getCfg().forceUltra;   // 开关只读一次，别在 21 集的循环里反复解析 localStorage
     for (i = 0; i < d.urls.length; i++) {
       u = d.urls[i];
       if (!u || !Array.isArray(u.vip_urls) || !u.vip_urls.length) continue;
@@ -1041,19 +1040,8 @@
       if (!uh) continue;
       if (!hi) { u.url = uh; u.vip_urls[0].vip = false; n++; continue; }
       if (hi !== uh) {
-        // 站点起播档就是 url（PlayerVod 里 ee(H.value.url) 直接 loadSource），
-        // 而 PC 这个构建的清晰度菜单是死代码（_e/Ie 只被当 props 传、无调用点）。
-        // 所以「默认超清」只能把 1080 直接写进 url —— 这是唯一真正生效的起播档。
-        // 原 720 档退到 vip_urls 尾部当手动档，想省流量时还能点回去。
+        // 两档各归各位：url = 高清(720)，vip_urls[0] = 超清(1080)，互不覆盖。
         u.vip_urls[0].vip = false;
-        if (wantHi) {
-          var dup = 0, z2;
-          for (z2 = 0; z2 < u.vip_urls.length; z2++) {
-            if (u.vip_urls[z2] && u.vip_urls[z2].url === hi) { dup = 1; break; }
-          }
-          if (!dup) u.vip_urls.push({ title: "高清", url: hi, vip: false });
-          u.url = uh;
-        }
         n++;
         HITS.ultra++;
       }
@@ -1111,13 +1099,13 @@
       }
     }
     if (cfg.ultra) n += promoteUltra(d);
-    var vr = false, vu = "";
+    var vr = false, vu = "", vh = "";
     for (var q = 0; q < d.urls.length; q++) {
       var qu = d.urls[q];
-      if (qu && Array.isArray(qu.vip_urls) && qu.vip_urls[0] && qu.vip_urls[0].url) { vr = true; vu = String(qu.vip_urls[0].url); break; }
+      if (qu && Array.isArray(qu.vip_urls) && qu.vip_urls[0] && qu.vip_urls[0].url) { vr = true; vu = String(qu.vip_urls[0].url); vh = String(qu.url || ""); break; }
     }
-    if (DET.id !== String(d.id || "")) DET.pcAt = 0;
-    DET.vipReady = vr; DET.id = String(d.id || ""); DET.ultra = vu; DET.swapped = vr;
+    if (DET.id !== String(d.id || "")) { DET.pcAt = 0; DET.cur = ""; DET.userPick = 0; }
+    DET.vipReady = vr; DET.id = String(d.id || ""); DET.ultra = vu; DET.hi = vh; DET.swapped = vr;
     if (cfg.ext) {
       var rec = extCacheGet(d.id);
       if (rec && ((rec.eps && rec.eps.length) || rec.slice)) {
@@ -1193,7 +1181,7 @@
   // 移动端点 .rate-list2 会 emit xg-resolution-vip → switchURL(vip_urls[0].url)。
   // 没有 vip_urls 的条目点了会切到 undefined 直接黑屏，所以必须记住这次改写里
   // 到底有没有真的塞进 1080 链接（patchDetail 里写 DET.vipReady）。
-  var DET = { vipReady: false, id: "", ultra: "", swapped: false };
+  var DET = { vipReady: false, id: "", ultra: "", hi: "", cur: "", userPick: 0, pcAt: 0, swapped: false };
 
   function pickUltra() {
     if (!getCfg().forceUltra) return 0;
@@ -1233,40 +1221,94 @@
     updateStats();
     return 1;
   }
-  // ---- PC 自动超清：站点这个构建里没有清晰度菜单 DOM（_e/Ie 是死代码），
-  // 所以直接对站点自己 new 出来的 hls 实例 loadSource(1080)，再 seek 回原位置。
+  // ---- 清晰度切换（PC 站点这套构建里菜单是死代码，只能自己实现）----
+  // url 仍是站点原样的高清(720)，vip_urls[0] 是超清(1080)。进播放页自动切 1080，
+  // 右下角给一个徽章显示当前档位，点一下在两档之间来回切。
   var HLS_INST = [];
+  var HLS_EV = null;
+  var QB = null;
+  function qInst(vd) {
+    var i, h;
+    for (i = HLS_INST.length - 1; i >= 0; i--) {
+      h = HLS_INST[i];
+      try { if (h && !h.__ovDead && h.media === vd) return h; } catch (e) {}
+    }
+    return null;
+  }
+  function switchQ(url, kind) {
+    if (!url) return 0;
+    var vd = document.querySelector("video");
+    if (!vd) return 0;
+    var inst = qInst(vd);
+    if (!inst) return 0;
+    if (String(inst.url || "") === String(url)) { DET.cur = kind; qBadge(); return 0; }
+    var t = vd.currentTime || 0, was = !vd.paused;
+    var ev = HLS_EV && HLS_EV.MANIFEST_PARSED;
+    var once = function () {
+      try { if (t > 0) vd.currentTime = t; if (was) { var p = vd.play(); if (p && p.catch) p.catch(function () {}); } } catch (e) {}
+      try { if (ev) inst.off(ev, once); } catch (e2) {}
+    };
+    try {
+      if (ev) inst.on(ev, once);
+      inst.loadSource(url);
+    } catch (e3) { return 0; }
+    DET.cur = kind;
+    DET.pcAt = Date.now();
+    HITS.force++;
+    updateStats();
+    qBadge();
+    return 1;
+  }
   function pcUltra() {
     if (!getCfg().forceUltra || !DET.vipReady || !DET.ultra) return 0;
     if (!/\.olevod\.com/.test(location.hostname)) return 0;
+    if (!isPlayerPage()) return 0;
     var vd = document.querySelector("video");
     if (!vd) return 0;
-    var inst = null, i, h;
-    for (i = HLS_INST.length - 1; i >= 0; i--) {
-      h = HLS_INST[i];
-      try { if (h && !h.__ovDead && h.media === vd) { inst = h; break; } } catch (e) {}
-    }
+    var inst = qInst(vd);
     if (!inst) return 0;
-    var cur = String(inst.url || "");
-    if (cur.indexOf(DET.ultra) >= 0) return 0;
+    // 换集时站点会自己 loadSource 新地址，这个地址既不是 hi 也不是 ultra，
+    // 说明是新的集数 —— 手动选择作废，回到「默认超清」（并清掉节流立刻切）。
+    var raw = String(inst.url || "");
+    if (raw && DET.hi && DET.ultra && raw !== DET.hi && raw !== DET.ultra) {
+      DET.userPick = 0; DET.cur = ""; DET.pcAt = 0;
+    }
+    if (DET.userPick) return 0;
+    if (DET.cur === "ultra") { qBadge(); return 0; }
     var now = Date.now();
-    if (DET.pcAt && now - DET.pcAt < 8000) return 0;
+    if (DET.pcAt && now - DET.pcAt < 2500) return 0;
     DET.pcAt = now;
-    var t = vd.currentTime || 0, wasPlaying = !vd.paused;
+    if (String(inst.url || "").indexOf(DET.ultra) >= 0) { DET.cur = "ultra"; qBadge(); return 0; }
+    return switchQ(DET.ultra, "ultra");
+  }
+  function toggleQ() {
+    DET.userPick = 1;
+    if (DET.cur === "ultra") return switchQ(DET.hi, "hi");
+    return switchQ(DET.ultra, "ultra");
+  }
+  function qBadge() {
     try {
-      var once = function (ev, data) {
-        try {
-          if (t > 0) vd.currentTime = t;
-          if (wasPlaying) vd.play().catch(function () {});
-        } catch (e) {}
-        try { inst.off(ev, once); } catch (e2) {}
-      };
-      inst.on(inst.constructor && inst.constructor.Events ? inst.constructor.Events.MANIFEST_PARSED : "hlsManifestParsed", once);
-      inst.loadSource(DET.ultra);
-      HITS.force++;
-      updateStats();
-    } catch (e) {}
-    return 1;
+      if (!getCfg().forceUltra || !isPlayerPage() || !DET.vipReady) {
+        if (QB && QB.parentNode) QB.parentNode.removeChild(QB);
+        return 0;
+      }
+      var host = document.fullscreenElement || document.body;
+      if (!host) return 0;
+      if (!QB) {
+        QB = document.createElement("div");
+        QB.id = "ov-quality";
+        QB.style.cssText = "position:fixed;right:12px;bottom:58px;z-index:2147483646;font:600 12px/1 -apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif;color:#fff;background:rgba(20,20,30,.8);padding:8px 11px;border-radius:8px;cursor:pointer;user-select:none;box-shadow:0 2px 10px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.12);";
+        QB.title = "点击切换 高清/超清（当前默认超清）";
+        QB.onclick = function (ev) { try { ev && ev.stopPropagation(); } catch (e) {} toggleQ(); };
+        host.appendChild(QB);
+      } else if (QB.parentNode !== host) {
+        // 进/退全屏时容器会换，徽章要跟着搬过去，不然全屏里看不见。
+        host.appendChild(QB);
+      }
+      var lab = DET.cur === "ultra" ? "超清 1080" : (DET.cur === "hi" ? "高清 720" : "切换清晰度");
+      if (QB.textContent !== lab) { QB.textContent = lab; QB.style.background = DET.cur === "ultra" ? "rgba(34,90,180,.85)" : "rgba(20,20,30,.8)"; }
+      return 1;
+    } catch (e) { return 0; }
   }
 
   function enforceSpeed() {
@@ -1642,6 +1684,7 @@
       var inst = new Real(c);
       try { var cf = getCfg(); if (cf.twin || cf.down) twinWatch(inst, Real.Events); } catch (e10) {}
       try {
+        HLS_EV = Real.Events || HLS_EV;
         HLS_INST.push(inst); if (HLS_INST.length > 6) HLS_INST.shift();
         var d0 = inst.destroy;
         inst.destroy = function () { this.__ovDead = 1; return d0.apply(this, arguments); };
@@ -2150,7 +2193,7 @@
 
     addLine("外部源解锁 VIP", "ext");
     addLine("超清优先", "ultra");
-    addLine("起播即超清 1080", "forceUltra");
+    addLine("进页默认超清 + 右下角切换", "forceUltra");
     addLine("卡住自动换720源", "twin");
     addLine("卡顿自动降档", "down");
     addLine("直播解锁", "live");
@@ -2209,6 +2252,7 @@
     try { enforceSpeed(); } catch (e) {}
     try { pickUltra(); } catch (e) {}
     try { pcUltra(); } catch (e) {}
+    try { qBadge(); } catch (e) {}
     try { oldBoot(); } catch (e) {}
     try { panel(); } catch (e) {}
     if (!boot.__warm) { boot.__warm = 1; try { warm(); } catch (e) {} }
@@ -2220,7 +2264,7 @@
   window.__ovHits = HITS;
   window.__ovSign = signVv;
   window.__ovMd5 = md5;
-  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, ultra: pickUltra, pcUltra: pcUltra, hlsInst: HLS_INST, det: DET, twin: twinOf, twmap: twinMap, dead: deadMap, isDead: isDead, ttfb: TTFB_MS, mkLoader: makeTwinLoader, wrap: wrapHls, hookHls: hookHls, err: function () { return LASTERR; } };
+  window.__ovDbg = { resolve: extResolve, prepare: extPrepare, apply: applyExt, cache: extCacheGet, patch: patchDetail, rewrite: rewrite, scan: scanSite, probe: probeUrl, ask: askSources, pick: pickCands, quiet: QUIET, sweep: quietBoot, guess: guessSlice, clip: clipOf, ultra: pickUltra, pcUltra: pcUltra, toggleQ: toggleQ, qBadge: qBadge, hlsInst: HLS_INST, det: DET, twin: twinOf, twmap: twinMap, dead: deadMap, isDead: isDead, ttfb: TTFB_MS, mkLoader: makeTwinLoader, wrap: wrapHls, hookHls: hookHls, err: function () { return LASTERR; } };
   boot();
   setInterval(boot, 400);
   setInterval(function () { try { enforceSpeed(); } catch (e) {} }, 500);
