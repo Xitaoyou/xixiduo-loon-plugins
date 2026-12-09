@@ -41,7 +41,7 @@ iOS 上的去广告、会员权益和代理分流，一个 Loon 全搞定。每�
 | --- | --- | --- |
 | **哔哩哔哩** | 清掉开屏、首页信息流、视频下方的广告；修复 AI 字幕；自动跳过恰饭片段；首页和搜索页可以只留想要的部分 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FBilibili-AI-Enhanced.plugin) |
 | **京东** | 清开屏、首页悬浮挂件、活动弹窗和促销楼层，五个开关自己调 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FJD-Clean-Enhanced.lpx) · [说明](docs/JD-Clean-Enhanced.md) |
-| **淘宝** | 清开屏、首页和「我的淘宝」的营销弹层与悬浮卡、大促惊喜券页面、飞猪旅行节卡片；推荐流里的广告按标记过滤，普通商品不动。四个开关自己调 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FTaobao_Clean_Enhanced_2026.lpx) |
+| **淘宝**（实验） | 清开屏、首页和「我的淘宝」的营销弹层与悬浮卡、大促惊喜券页面、飞猪旅行节卡片；推荐流里的广告按标记过滤，普通商品不动。四个开关自己调 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FTaobao_Clean_Enhanced_2026.lpx) |
 | **芒果 TV** | 清开屏、摇一摇跳转和页面推广 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FMangoTV-Enhanced.plugin) |
 | **携程** | 拦掉指定的广告域名和接口 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FCtrip-Adblock.lpx) |
 | **菜鸟** | 清开屏和页面广告，需要配合下面两个拦截器一起装 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FXitaoyou%2Fxixiduo-loon-plugins%2Fmain%2Fplugins%2FCainiao-Adblock-Full.plugin) |
@@ -122,6 +122,7 @@ iOS 上的去广告、会员权益和代理分流，一个 Loon 全搞定。每�
 ## 已知边界
 
 - 会员类插件只改 App 在本机读到的数据；服务端二次校验的能力改不动。
+- 淘宝的信息流广告过滤是按响应里的广告标记做保守移除的，能清掉带标记的那些，没标记的搜不到。
 - 广告有缓存，改完设置可能要完全退出 App 才见效。
 - App 大版本更新后接口可能变，先停用对应插件排查，确认是插件的问题再等更新。
 
