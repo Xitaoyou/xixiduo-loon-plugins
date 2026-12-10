@@ -105,6 +105,8 @@ iOS 上的去广告、会员权益和代理分流，一个 Loon 全搞定。每�
 | --- | --- | --- |
 | **Kubb TV** | 播放页会员态、广告清理；碰到假档位自动搜同名高清，进播放页静默预搜，1080P 直连 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/kubb-vip.user.js) |
 | **欧乐影院** | 解锁全部会员权益、给空壳条目补真链、按片长认出正片、高清/超清双档真实可切（`url` 高清 720、`vip_urls[0]` 超清 1080，互不顶替）、进播放页默认自动超清、右下角角标显示当前档位并点击切回高清、拖进度条不再卡（首字节超时先同 URL 重试再换 720 同索引孪生）、去水印和广告位 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/olevod-vip.user.js) · [说明](docs/Olevod-VIP.md) |
+| **欧乐影院** · 稳定版 2.8.5 | 2.8.0 那套老链路，只修右下角面板：原生勾选框换成自绘滑块、整行都能点、状态实时同步、关掉面板后还能点回来。清晰度与取流逻辑和 2.8.0 一模一样——没有 2.10 的双档切换，也没有拖进度条重试 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/stable/olevod-vip-2.8.5.user.js) |
+| **欧乐影院** · 原版 2.8.0 | 2026-12-07 的最后一版单文件老逻辑，面板是坏的（勾选框被站点样式吃掉）。只作回退对照 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/stable/olevod-vip-2.8.0.user.js) |
 
 ## 节点订阅
 
