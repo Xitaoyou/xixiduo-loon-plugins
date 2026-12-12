@@ -1,0 +1,79 @@
+/* 金牌影院 去广告样式表
+ *  - <html> 上的 jzx-pause / jzx-ads / jzx-home / jzx-hidevip / jzx-nosports 是分组开关
+ *  - .jzx-killed + .jzx-kill-{pause|ad|home|vip} 由 content.js 打到命中元素上
+ *  - 上半段直接写死站点自己的暂停/贴片广告选择器，不依赖 JS 是否跑过（首帧就不闪）
+ */
+
+/* 1. 播放器暂停广告 / 贴片广告 / 片头片尾提示（站点 mini 模式自己用的就是这套） */
+html.jzx-pause #dplayertips,
+html.jzx-pause .ad-video-box,
+html.jzx-pause .ad_down,
+html.jzx-pause #videoPlayOpeningAndEnding,
+html.jzx-pause .layertips,
+html.jzx-pause [class*="insert-iframe-tip"],
+html.jzx-pause [class*="pause-ad"],
+html.jzx-pause [class*="pauseAd"],
+html.jzx-pause [class*="pause_"],
+html.jzx-pause .xgplayer-pause-ad,
+html.jzx-pause .xgplayer-ads,
+html.jzx-pause .xg-ad,
+html.jzx-pause .xgplayer-adv,
+html.jzx-pause video[poster*="/upload/ad/"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* 2. JS 命中后的统一隐藏，按分组归各自开关管 */
+html.jzx-pause .jzx-kill-pause,
+html.jzx-ads .jzx-kill-ad,
+html.jzx-home .jzx-kill-home,
+html.jzx-hidevip .jzx-kill-vip {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* 3. hero 轮转里的纯推广 slide：图来自 /upload/ad/。
+   注意只能按「图」判，不能按「有没有链接」判 —— content.js 会把广告 slide 的海报
+   换成正片海报（jzx-neutered）、同时摘掉它的链接，那一帧是要留着显示的，
+   靠 :not(:has(a[href])) 会把它一起藏掉，转播就出现空帧。 */
+html.jzx-home .hero-swiper .swiper-slide:has(img[src*="/upload/ad/"]) img,
+html.jzx-home [class*="advert-banner-swiper"] .swiper-slide:has(img[src*="/upload/ad/"]) img {
+  visibility: hidden !important;
+}
+
+/* 4. 广告位容器（对联 / 通栏 / 体育推广位） */
+html.jzx-home [class*="couplet-ad"],
+html.jzx-home [class*="advert-banner"],
+html.jzx-home [class*="GBookBox"],
+html.jzx-home [class*="sports-ad"],
+html.jzx-home [class*="sportsAd"],
+html.jzx-home [class*="live-panel__Ad"][class*="Wrapper"] {
+  display: none !important;
+}
+
+/* 5. 体育条里的推广卡：混在赛程卡之间、图来自 /upload/ad/ 或 alt 写着斗球直播 */
+html.jzx-home [class*="live-panel"] [class*="LiveItemWrapper"]:has(img[src*="/upload/ad/"]),
+html.jzx-home [class*="live-panel"] [class*="LiveItemWrapper"]:has(img[src*="/upload/gg/"]),
+html.jzx-home [class*="live-panel"] [class*="LiveItemWrapper"]:has(img[alt*="斗球"]),
+html.jzx-home .live-panel-box .swiper-slide:has(img[src*="/upload/ad/"]) {
+  display: none !important;
+}
+
+/* 6. 体育直播区整块（默认不启用，popup 里开 hideSports 才生效） */
+html.jzx-nosports #live-panel,
+html.jzx-nosports [class*="live-panel__Container"],
+html.jzx-nosports .live-panel-wrapper,
+html.jzx-nosports .live-panel-box {
+  display: none !important;
+}
+
+/* 7. 会员购买入口 */
+html.jzx-hidevip [class*="vip-banner"],
+html.jzx-hidevip [class*="member-banner"],
+html.jzx-hidevip [class*="openVip"],
+html.jzx-hidevip [class*="open-vip"],
+html.jzx-hidevip a[href*="/vip"] {
+  display: none !important;
+}

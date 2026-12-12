@@ -104,10 +104,26 @@ iOS 上的去广告、会员权益和代理分流，一个 Loon 全搞定。每�
 | 脚本 | 装完什么效果 | 安装 |
 | --- | --- | --- |
 | **Kubb TV** | 播放页会员态、广告清理；碰到假档位自动搜同名高清，进播放页静默预搜，1080P 直连 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/kubb-vip.user.js) |
-| **金牌影院** | 免登录直取最高画质（1080P/蓝光）；清首页轮转里的体育推广位（换图不删帧，轮播不断）、暂停广告、贴片广告、博彩外链与站长统计；右下角齿轮可逐项开关 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/jzzx-vip.user.js) |
+| **金牌影院** | 免登录直取最高画质（1080P/蓝光）；清首页轮转里的体育推广位（换图不删帧，轮播不断）、暂停广告、贴片广告、博彩外链与站长统计；右下角齿轮可逐项开关。想用扩展版（多一层网络拦截）见下方说明 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/jzzx-vip.user.js) |
 | **欧乐影院** | 解锁全部会员权益、给空壳条目补真链、按片长认出正片、高清/超清双档真实可切（`url` 高清 720、`vip_urls[0]` 超清 1080，互不顶替）、进播放页默认自动超清、拖进度条不再卡（首字节超时先同 URL 重试再换 720 同索引孪生）、去水印和广告位 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/olevod-vip.user.js) · [说明](docs/Olevod-VIP.md) |
 | **欧乐影院** · 稳定版 2.8.5 | 2.8.0 那套老链路，只修右下角面板：原生勾选框换成自绘滑块、整行都能点、状态实时同步、关掉面板后还能点回来。清晰度与取流逻辑和 2.8.0 一模一样——没有 2.10 的双档切换，也没有拖进度条重试 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/stable/olevod-vip-2.8.5.user.js) |
 | **欧乐影院** · 原版 2.8.0 | 2026-12-07 的最后一版单文件老逻辑，面板是坏的（勾选框被站点样式吃掉）。只作回退对照 | [安装](https://raw.githubusercontent.com/Xitaoyou/xixiduo-loon-plugins/main/userscripts/stable/olevod-vip-2.8.0.user.js) |
+
+
+<details>
+<summary><b>金牌影院 · 扩展版（可选的加强形态）</b></summary>
+
+油猴版能用就够。想要多一层「请求根本不发出去」的拦截（广告素材、统计上报在浏览器层直接断掉），
+用仓库里的 Chrome MV3 扩展版：[extensions/jzzx-vip](https://github.com/Xitaoyou/xixiduo-loon-plugins/tree/main/extensions/jzzx-vip)
+
+```
+git clone --depth 1 https://github.com/Xitaoyou/xixiduo-loon-plugins.git
+```
+
+然后 `chrome://extensions` → 开发者模式 → 加载已解压的扩展程序 → 选 `extensions/jzzx-vip`。
+两个都装会重复清理，装一个就行。
+
+</details>
 
 ## 节点订阅
 

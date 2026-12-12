@@ -1,0 +1,78 @@
+{
+  "manifest_version": 3,
+  "name": "金牌影院 · 1080P 解锁 + 全站去广告",
+  "version": "1.2.0",
+  "description": "解除登录才能看 1080P 的限制，去掉首页轮转推广位与体育博彩轮播、暂停广告和贴片广告。",
+  "minimum_chrome_version": "111",
+  "default_locale": "zh_CN",
+  "permissions": [
+    "storage",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "*://*.jzzxtz.com/*",
+    "*://jzzxtz.com/*",
+    "*://*.dyobgaafo.com/*",
+    "*://*.mk88.me/*",
+    "*://*.wxojcopfw.com/*",
+    "*://*.sjzmaofang.com/*",
+    "*://*.leyuan22.com/*",
+    "*://*.bndfhfgjhg.com/*",
+    "*://*.cnzz.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_title": "金牌影院 1080P 解锁"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ads",
+        "enabled": true,
+        "path": "rules/ads.json"
+      }
+    ]
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "rules/empty.json"
+      ],
+      "matches": [
+        "*://*.jzzxtz.com/*",
+        "*://jzzxtz.com/*"
+      ]
+    }
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.jzzxtz.com/*",
+        "*://jzzxtz.com/*"
+      ],
+      "js": [
+        "src/inject.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://*.jzzxtz.com/*",
+        "*://jzzxtz.com/*"
+      ],
+      "js": [
+        "src/content.js"
+      ],
+      "css": [
+        "src/ads.css"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}
