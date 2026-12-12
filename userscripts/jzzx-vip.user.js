@@ -593,3 +593,356 @@
     var n = hideAll(PAUSE_SELECTORS, "pause");
     var imgs = document.querySelectorAll("img[src*='/upload/ad/'], img[src*='/upload/gg/'], video[poster*='/upload/ad/']");
     for (var i = 0; i < imgs.length; i++) {
+      var box = imgs[i].closest("div[class*='ad'],div[class*='Ad'],div[class*='pause'],div[class*='Pause'],div[class*='tips']");
+      if (box) n += hide(box, "pause");
+    }
+    return n;
+  }
+
+  /* ---------- 首页 ---------- */
+  function sweepHome() {
+    if (!CFG.killHomeAds) return 0;
+    return hideAll(HOME_SELECTORS, "home") + killBannerSlides() + killLivePanelAds();
+  }
+
+  /* hero 轮转：真片帧带 /vod/ 链接且图在 /upload/banner/，纯推广帧两样都没有。
+     不能直接删节点 —— Swiper 的 loop 模式会复制 slide，删原节点会留下复制的广告副本并打断轮播。
+     做法是「换图换链」：把推广帧的海报换成真片那张、摘掉链接，帧数不变、轮播不断。 */
+  function killBannerSlides() {
+    var hosts = document.querySelectorAll(".hero-swiper, [class*='advert-banner-swiper']");
+    var killed = 0;
+    var removed = 0;
+    for (var h = 0; h < hosts.length; h++) {
+      var slides = hosts[h].querySelectorAll(".swiper-slide");
+      var donor = null;
+      for (var d = 0; d < slides.length; d++) {
+        var dl = slides[d].querySelector("a[href]");
+        var dh = dl ? String(dl.getAttribute("href") || "") : "";
+        var dimg = slides[d].querySelector("img");
+        if (/\/vod\//.test(dh) && /\/upload\/banner\//.test(srcOfImg(dimg))) {
+          donor = dimg;
+          break;
+        }
+      }
+      for (var i = 0; i < slides.length; i++) {
+        var s = slides[i];
+        if (!s) continue;
+        if (s.classList && s.classList.contains("jzx-neutered")) continue;
+        var link = s.querySelector("a[href]");
+        var href = link ? String(link.getAttribute("href") || "") : "";
+        if (/\/vod\//.test(href)) continue; /* 正片，留 */
+        var src = srcOfImg(s.querySelector("img"));
+        var isExternal = /^https?:\/\//i.test(href) && !/jzzxtz\.com/i.test(href);
+        if (!(AD_IMG_RE.test(src) || isExternal || !href)) continue;
+
+        if (donor && donor !== s.querySelector("img")) {
+          var dsrc = srcOfImg(donor);
+          var imgs = s.querySelectorAll("img");
+          for (var k = 0; k < imgs.length; k++) {
+            if (imgs[k] === donor) continue;
+            try {
+              imgs[k].removeAttribute("srcset");
+              imgs[k].removeAttribute("srcSet");
+              imgs[k].setAttribute("src", dsrc);
+              imgs[k].setAttribute("alt", "");
+            } catch (e) {}
+          }
+          var bg = s.querySelector("[style*='background-image']");
+          if (bg) {
+            try {
+              bg.style.backgroundImage = "url('" + dsrc + "')";
+            } catch (e2) {}
+          }
+          var anchors = s.querySelectorAll("a[href]");
+          for (var a = 0; a < anchors.length; a++) {
+            try {
+              anchors[a].removeAttribute("href");
+              anchors[a].setAttribute("tabindex", "-1");
+            } catch (e3) {}
+          }
+          if (s.classList) s.classList.add("jzx-neutered");
+        } else if (s.parentNode) {
+          if (s.classList) s.classList.add("jzx-killed");
+          s.parentNode.removeChild(s);
+          removed++;
+        }
+        killed++;
+      }
+    }
+    /* 只有真的删了节点才需要让 Swiper 重排；loop 模式下反复 update() 会不停重做副本 */
+    if (removed) refreshSwiper();
+    return killed;
+  }
+
+  function refreshSwiper() {
+    var hosts = document.querySelectorAll(".hero-swiper, [class*='advert-banner-swiper']");
+    for (var i = 0; i < hosts.length; i++) {
+      var sw = hosts[i].swiper;
+      if (!sw) continue;
+      try {
+        sw.update();
+        if (sw.slideTo && sw.activeIndex >= sw.slides.length) sw.slideTo(0, 0);
+      } catch (e) {}
+    }
+  }
+
+  /* 体育区：留真实赛程卡，剔夹在中间的推广卡 */
+  function killLivePanelAds() {
+    var panel = document.querySelector("#live-panel, [class*='live-panel__Container']");
+    if (!panel) return 0;
+    var n = 0;
+    var cards = panel.querySelectorAll("[class*='LiveItemWrapper'], [class*='swiper-slide'], [class*='slide-content'], li");
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (!c) continue;
+      var img = c.querySelector("img");
+      var src = srcOfImg(img);
+      var alt = img ? String(img.getAttribute("alt") || "") : "";
+      var text = String(c.innerText || "").slice(0, 120);
+      if (AD_IMG_RE.test(src) || AD_TEXT_RE.test(text) || AD_TEXT_RE.test(alt)) n += hide(c, "home");
+    }
+    return n;
+  }
+
+  /* ---------- 第三方广告 ---------- */
+  function sweepThirdParty() {
+    if (!CFG.killAds) return 0;
+    var n = 0;
+    var nodes = document.querySelectorAll("iframe[src], a[href]");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var url = el.tagName === "IFRAME" ? el.getAttribute("src") : el.getAttribute("href");
+      if (url && AD_HOST_RE.test(String(url))) n += hide(el, "ad");
+    }
+    return n;
+  }
+
+  /* ---------- 会员浮层 ---------- */
+  function sweepVipPrompt() {
+    if (!CFG.hideVip) return 0;
+    var n = 0;
+    var cands = document.querySelectorAll("[class*='modal'],[class*='dialog'],[class*='popup'],[class*='pay'],[class*='vip']");
+    for (var i = 0; i < cands.length; i++) {
+      var el = cands[i];
+      if (!el) continue;
+      if (el.querySelector("video, .xgplayer")) continue;
+      var style;
+      try {
+        style = W.getComputedStyle(el);
+      } catch (e) {
+        continue;
+      }
+      if (style.position !== "fixed" && style.position !== "absolute") continue;
+      if ((parseInt(style.zIndex, 10) || 0) < 20) continue;
+      var text = String(el.innerText || "").slice(0, 300);
+      if (!text) continue;
+      if (VIP_TEXT_RE.test(text) && text.length < 140) n += hide(el, "vip");
+    }
+    return n;
+  }
+
+  var rafPending = false;
+
+  function sweep() {
+    if (rafPending) return;
+    rafPending = true;
+    var run = function () {
+      rafPending = false;
+      try {
+        sweepPause();
+        sweepHome();
+        sweepThirdParty();
+        sweepVipPrompt();
+        if (CFG.hideVip) hideAll(VIP_SELECTORS, "vip");
+      } catch (e) {}
+    };
+    try {
+      W.requestAnimationFrame(run);
+    } catch (e) {
+      setTimeout(run, 16);
+    }
+  }
+
+  function applyClasses() {
+    var root = document.documentElement;
+    if (!root) return;
+    root.classList.toggle("jzx-pause", !!CFG.killPauseAd);
+    root.classList.toggle("jzx-ads", !!CFG.killAds);
+    root.classList.toggle("jzx-home", !!CFG.killHomeAds);
+    root.classList.toggle("jzx-hidevip", !!CFG.hideVip);
+    root.classList.toggle("jzx-nosports", !!CFG.hideSports);
+  }
+
+  /* ==================================================================
+   *  五、设置面板（右下角齿轮）
+   * ================================================================== */
+  var gearEl = null;
+  var panelEl = null;
+
+  function buildPanel() {
+    if (panelEl) return;
+    var isTop = true;
+    try {
+      isTop = W.top === W.self;
+    } catch (e) {}
+    if (!isTop || !document.body) return;
+
+    gearEl = document.createElement("div");
+    gearEl.id = "jzx-gear";
+    gearEl.title = "金牌影院 解锁 + 净化 v" + VERSION;
+    gearEl.textContent = "\u2699";
+
+    panelEl = document.createElement("div");
+    panelEl.id = "jzx-panel";
+
+    var html = '<h3>金牌影院 · 解锁 + 净化</h3><div class="sub">v' + VERSION + ' · 1080P 免登录 / 全站去广告</div>';
+
+    for (var i = 0; i < LABELS.length; i++) {
+      var key = LABELS[i][0];
+      var on = CFG[key] ? " checked" : "";
+      html +=
+        '<div class="row"><div class="t">' +
+        LABELS[i][1] +
+        '<small class="d">' +
+        LABELS[i][2] +
+        "</small></div>" +
+        '<label class="sw"><input type="checkbox" data-k="' +
+        key +
+        '"' +
+        on +
+        "><i></i></label></div>";
+    }
+    html += '<div class="foot"><button id="jzx-reset">恢复默认</button><button id="jzx-close">收起</button></div><div class="toast"></div>';
+    panelEl.innerHTML = html;
+
+    document.body.appendChild(gearEl);
+    document.body.appendChild(panelEl);
+
+    panelEl.addEventListener("change", function (ev) {
+      var t = ev.target;
+      if (!t || t.tagName !== "INPUT" || !t.getAttribute("data-k")) return;
+      CFG[t.getAttribute("data-k")] = !!t.checked;
+      saveCfg();
+      var toast = panelEl.querySelector(".toast");
+      if (toast) {
+        toast.textContent = "已" + (t.checked ? "开启" : "关闭") + " · 立即生效";
+        setTimeout(function () {
+          toast.textContent = "";
+        }, 1400);
+      }
+    });
+
+    var btnReset = panelEl.querySelector("#jzx-reset");
+    if (btnReset) {
+      btnReset.addEventListener("click", function () {
+        for (var k in DEFAULT_CFG) CFG[k] = DEFAULT_CFG[k];
+        var boxes = panelEl.querySelectorAll("input[data-k]");
+        for (var j = 0; j < boxes.length; j++) boxes[j].checked = !!CFG[boxes[j].getAttribute("data-k")];
+        saveCfg();
+      });
+    }
+
+    var btnClose = panelEl.querySelector("#jzx-close");
+    if (btnClose) {
+      btnClose.addEventListener("click", function () {
+        panelEl.classList.remove("on");
+      });
+    }
+
+    gearEl.addEventListener("click", function () {
+      panelEl.classList.toggle("on");
+    });
+  }
+
+  /* ==================================================================
+   *  六、启动
+   * ================================================================== */
+  try {
+    fakeLogin();
+  } catch (e) {}
+
+  /* 站点在未登录态会把 isLogin 改回 false；前 60 秒守住 */
+  var guard = 0;
+  var loginTimer = setInterval(function () {
+    if (++guard > 120) {
+      clearInterval(loginTimer);
+      return;
+    }
+    try {
+      fakeLogin();
+    } catch (e) {}
+  }, 500);
+
+  function start() {
+    applyClasses();
+    buildPanel();
+
+    /* 暂停瞬间补刀：站点是在 pause 事件里才把广告层插进来的 */
+    document.addEventListener(
+      "pause",
+      function () {
+        if (!CFG.killPauseAd) return;
+        sweepPause();
+        setTimeout(sweepPause, 60);
+        setTimeout(sweepPause, 300);
+        setTimeout(sweepPause, 900);
+        setTimeout(sweep, 1500);
+      },
+      true
+    );
+    document.addEventListener("play", function () {
+      setTimeout(sweep, 200);
+    }, true);
+    document.addEventListener("error", function () {
+      setTimeout(sweep, 300);
+    }, true);
+
+    try {
+      new MutationObserver(function () {
+        sweep();
+      }).observe(document.documentElement || document, { childList: true, subtree: true });
+    } catch (e2) {}
+
+    /* SPA 切路由后重扫 */
+    var lastHref = location.href;
+    setInterval(function () {
+      if (location.href !== lastHref) {
+        lastHref = location.href;
+        applyClasses();
+        setTimeout(sweep, 80);
+        setTimeout(sweep, 700);
+      }
+    }, 700);
+
+    /* 首屏猛扫 20 秒，之后交给 MutationObserver */
+    var burst = 0;
+    var t = setInterval(function () {
+      sweep();
+      if (++burst > 20) clearInterval(t);
+    }, 1000);
+
+    sweep();
+  }
+
+  if (document.body || document.documentElement) start();
+  else document.addEventListener("DOMContentLoaded", start, { once: true });
+  document.addEventListener("DOMContentLoaded", buildPanel, { once: true });
+
+  try {
+    if (typeof GM_registerMenuCommand === "function") {
+      GM_registerMenuCommand("打开设置面板", function () {
+        buildPanel();
+        if (panelEl) panelEl.classList.toggle("on");
+      });
+    }
+  } catch (e3) {}
+
+  W.__JZX_VIP__ = {
+    version: VERSION,
+    cfg: CFG,
+    save: saveCfg,
+    flagBest: flagBest,
+    sanitize: sanitize,
+    sweep: sweep
+  };
+})();
